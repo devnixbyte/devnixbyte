@@ -20,8 +20,8 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 2126                  # tall layout, for phones
-WIDE_W, WIDE_H = 1556, 1148        # two columns, for everything else
+W, H = 900, 2246                  # tall layout, for phones
+WIDE_W, WIDE_H = 1556, 1208        # two columns, for everything else
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -147,29 +147,30 @@ def icon_line(p, shape, x, y, colour):
 
 
 def projects_window(p, x, y, w):
-    window(p, x, y, w, 150)
-    prompt(p, x + 32, y + 46, "make projects", 6.4)
+    window(p, x, y, w, 210)
+    prompt(p, x + 32, y + 48, "make projects", 6.4)
 
     def entry():
-        # A spinner: the build is still running.
-        cx, cy = x + 56, y + 98
-        p.add(f'<circle cx="{cx}" cy="{cy}" r="16" fill="none" stroke="{p.c["line"]}" stroke-width="5"/>'
-              f'<circle class="spin" cx="{cx}" cy="{cy}" r="16" fill="none" stroke="{p.c["yellow"]}" '
-              f'stroke-width="5" stroke-linecap="round" stroke-dasharray="30 71"/>')
-        p.text(x + 92, y + 93, "still compiling", BOLD, 26, p.c["yellow"])
-        p.text(x + 92, y + 121, "New work ships here soon", REGULAR, 26, p.c["text"])
-    card(p, x + 20, y + 64, w - 40, 68, "yellow", 7.0, entry)
+        cx, cy = x + 70, y + 131
+        p.add(f'<circle cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["line"]}" stroke-width="8"/>'
+              f'<circle class="spin" cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["yellow"]}" '
+              f'stroke-width="8" stroke-linecap="round" stroke-dasharray="50 120"/>')
+        p.text(x + 120, y + 124, "still compiling", BOLD, 40, p.c["yellow"])
+        p.text(x + 120, y + 166, "New work ships here soon", REGULAR, 30, p.c["text"])
+    card(p, x + 20, y + 70, w - 40, 122, "yellow", 7.0, entry)
 
 
 def contact_window(p, x, y, w):
-    window(p, x, y, w, 150)
-    prompt(p, x + 32, y + 46, "contact", 7.4)
+    window(p, x, y, w, 210)
+    prompt(p, x + 32, y + 48, "contact", 7.4)
 
     def entry():
-        icon_line(p, "M3 5H21V19H3ZM3 6L12 13L21 6", x + 40, y + 86, "orange")
-        p.text(x + 80, y + 107, "email", BOLD, 26, p.c["orange"])
-        p.text(x + 196, y + 107, EMAIL, REGULAR, 26, p.c["text"])
-    card(p, x + 20, y + 64, w - 40, 68, "orange", 8.0, entry)
+        p.add(f'<g transform="translate({x + 46} {y + 107}) scale(2)">')
+        icon_line(p, "M3 5H21V19H3ZM3 6L12 13L21 6", 0, 0, "orange")
+        p.add("</g>")
+        p.text(x + 118, y + 124, "email", BOLD, 30, p.c["orange"])
+        p.text(x + 118, y + 166, EMAIL, REGULAR, 40, p.c["text"])
+    card(p, x + 20, y + 70, w - 40, 122, "orange", 8.0, entry)
 
 
 def window(p, x, y, w, h, active=False):
@@ -503,7 +504,7 @@ def desktop(theme, wide=False):
     cuts.append(len(p.body))
     # The windows open one after another, the way a tiling desktop fills up.
     # Projects and contact: a third row when wide, stacked at the foot when tall.
-    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1790, 860), (20, 1956, 860))
+    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1790, 860), (20, 2016, 860))
     extra = []
     for draw, spot in zip((projects_window, contact_window), spots):
         start = len(p.body)
@@ -580,8 +581,8 @@ def desktop(theme, wide=False):
                  f"Projects: still compiling, new work ships here soon. Email: {EMAIL}.")
 
 
-PANELS = {"linux-desktop-12": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-12-tall": desktop}
+PANELS = {"linux-desktop-13": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-13-tall": desktop}
 
 
 def main():
