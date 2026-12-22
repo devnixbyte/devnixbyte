@@ -9,7 +9,6 @@ All lettering is converted to paths, because GitHub will not load fonts in SVGs.
 """
 
 import io
-import random
 import re
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -21,7 +20,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 1536
+W, H = 900, 1616
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -100,18 +99,6 @@ class Panel:
         self.add(f'<g fill="{fill}" transform="translate({x:.1f} {y:.1f}) '
                  f'scale({s:.5f} {-s:.5f})">{"".join(uses)}</g>')
 
-    def pine(self, x, base, height, fill):
-        half, top = height * .23, base - height
-        pts = [(x, top)]
-        for tier, spread in ((.36, .58), (.64, .8), (.93, 1.0)):
-            pts += [(x + half * spread, top + height * tier),
-                    (x + half * spread * .45, top + height * (tier - .06))]
-        pts[-1] = (x + 3, top + height * .93)
-        pts += [(x + 3, base), (x - 3, base)]
-        pts += [(2 * x - px, py) for px, py in reversed(pts[1:-2])]
-        d = "L".join(f"{px:.1f} {py:.1f}" for px, py in pts)
-        self.add(f'<path d="M{d}Z" fill="{fill}"/>')
-
     def icon(self, slug, x, y, size, fill):
         """A logo from icons/, recoloured and fitted into a square."""
         source = (ROOT / "icons" / f"{slug}.svg").read_text()
@@ -120,13 +107,6 @@ class Panel:
         rule = ' fill-rule="evenodd"' if "evenodd" in source else ""
         self.add(f'<g fill="{fill}"{rule} transform="translate({x:.1f} {y:.1f}) '
                  f'scale({size / box:.5f})">{paths}</g>')
-
-    def grove(self, seed, x0, x1, base, low, high, step, fill):
-        rng = random.Random(seed)
-        x = x0
-        while x <= x1:
-            self.pine(x, base + rng.uniform(-6, 6), rng.uniform(low, high), fill)
-            x += step * rng.uniform(.7, 1.3)
 
     def svg(self, label):
         defs = "".join(f'<path id="{k}" d="{d}"/>' for k, d in self.defs.items())
@@ -275,28 +255,51 @@ def desktop(theme):
             assert x - 22 <= 852, f"skill row {n} is too wide"
         appear(p, 4.9 + n * 0.11, line)
 
-    # Window 4: the wallpaper, with fireflies (falling seeds by day) and a shooting star.
-    p.add('<g transform="translate(0 400)">')
-    p.add('<clipPath id="wall"><rect x="20" y="936" width="860" height="180" rx="12"/></clipPath>'
-          '<g clip-path="url(#wall)">'
-          f'<rect x="20" y="936" width="860" height="180" fill="{c["sky"]}"/>'
-          f'<circle cx="760" cy="994" r="28" fill="{c["orb"]}"/>'
-          f'<path class="star" d="M180 952l70 22" stroke="{c["orb"]}" stroke-width="3" '
-          'stroke-linecap="round" fill="none"/>'
-          f'<path d="M20 1052C170 990 300 1030 430 1040S650 980 880 1020V1116H20Z" fill="{c["far"]}"/>'
-          f'<path d="M20 1074C190 1040 330 1080 500 1060S760 1040 880 1062V1116H20Z" fill="{c["mid"]}"/>')
-    p.grove(4, 50, 300, 1064, 34, 66, 27, c["mid"])
-    p.grove(9, 590, 870, 1056, 30, 62, 27, c["mid"])
-    p.add(f'<path d="M20 1102C250 1080 520 1120 880 1092V1116H20Z" fill="{c["near"]}"/>')
-    p.grove(2, 24, 190, 1112, 46, 104, 32, c["near"])
-    p.grove(7, 730, 884, 1108, 40, 96, 32, c["near"])
-    flies = ((250, 1050, 0), (340, 1020, 1.7), (430, 1074, 3.1), (520, 1036, 0.8),
-             (610, 1066, 2.4), (690, 1030, 4.0))
-    for x, y, d in flies:
-        p.add(f'<circle class="fly" cx="{x}" cy="{y}" r="4.5" fill="{c["spark"]}" '
-              f'style="animation-delay:-{d}s,-{d * 0.6:.1f}s"/>')
-    p.add(f'</g><rect x="20" y="936" width="860" height="180" rx="12" fill="none" '
-          f'stroke="{c["line"]}" stroke-width="3"/></g>')
+    # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
+    top, horizon, bottom = 1336, 1486, 1596
+    p.add(f'<clipPath id="wall"><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12"/>'
+          f'</clipPath><g clip-path="url(#wall)">'
+          f'<rect x="20" y="{top}" width="860" height="{bottom - top}" fill="{c["desk"]}"/>')
+    stars = ((70, 1366), (150, 1420), (214, 1358), (290, 1398), (330, 1352), (566, 1372),
+             (620, 1412), (688, 1356), (760, 1394), (838, 1368), (110, 1390), (800, 1430))
+    for i, (x, y) in enumerate(stars):
+        p.add(f'<rect class="twinkle" x="{x}" y="{y}" width="5" height="5" fill="{c["text"]}" '
+              f'style="animation-delay:-{i * 0.7:.1f}s"/>')
+    p.add(f'<path class="star" d="M120 1352l70 22" stroke="{c["yellow"]}" stroke-width="3" '
+          'stroke-linecap="round" fill="none"/>')
+
+    # Sun: three flat bands, sliced by gaps that widen towards the horizon.
+    p.add(f'<clipPath id="sun"><circle cx="450" cy="{horizon - 14}" r="112"/></clipPath>'
+          '<g clip-path="url(#sun)">')
+    for y, h, name in ((1350, 54, "yellow"), (1404, 40, "orange"), (1444, 42, "red")):
+        p.add(f'<rect x="338" y="{y}" width="224" height="{h}" fill="{c[name]}"/>')
+    for i in range(5):
+        p.add(f'<rect class="slice" x="338" y="1396" width="224" height="10" fill="{c["desk"]}" '
+              f'style="transform:translateY({i * 18}px) scaleY({.2 + i * .2:.1f});'
+              f'animation-delay:-{i * 0.8:.1f}s"/>')
+    p.add("</g>")
+
+    # Wireframe hills on both sides.
+    for points, ridges in (
+            ("20,1486 20,1438 92,1400 150,1452 212,1418 318,1486",
+             "M92 1400L104 1486M92 1400L52 1486M212 1418L200 1486M212 1418L256 1486"),
+            ("582,1486 668,1424 724,1458 800,1392 880,1446 880,1486",
+             "M668 1424L652 1486M668 1424L712 1486M800 1392L772 1486M800 1392L846 1486")):
+        p.add(f'<polygon points="{points}" fill="{c["win"]}" stroke="{c["aqua"]}" '
+              f'stroke-width="2.5" stroke-linejoin="round"/><path d="{ridges}" fill="none" '
+              f'stroke="{c["aqua"]}" stroke-width="1.5"/>')
+
+    # Ground grid in perspective.
+    p.add(f'<rect x="20" y="{horizon}" width="860" height="{bottom - horizon}" fill="{c["desk"]}"/>')
+    rays = "".join(f"M{450 + i * 22} {horizon}L{450 + i * 110} {bottom}" for i in range(-9, 10))
+    p.add(f'<path d="{rays}" stroke="{c["purple"]}" stroke-width="2" fill="none"/>')
+    for i in range(6):
+        still = (bottom - horizon) * (i / 6) ** 2
+        p.add(f'<path class="grid" d="M20 {horizon}H880" stroke="{c["purple"]}" stroke-width="2" '
+              f'style="transform:translateY({still:.0f}px);animation-delay:-{i * 2.2 / 6:.2f}s"/>')
+    p.add(f'<path d="M20 {horizon}H880" stroke="{c["aqua"]}" stroke-width="3"/>')
+    p.add(f'</g><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12" fill="none" '
+          f'stroke="{c["line"]}" stroke-width="3"/>')
 
     p.style = (
         ".in{animation:in .45s ease-out both}"
@@ -305,17 +308,19 @@ def desktop(theme):
         "@keyframes type{from{transform:translateX(0)}}"
         ".blink{animation:blink 1.4s steps(1) infinite}"
         "@keyframes blink{50%{opacity:0}}"
-        ".fly{animation:drift 7s ease-in-out infinite alternate,glow 3.4s ease-in-out infinite}"
-        "@keyframes drift{33%{transform:translate(22px,-18px)}66%{transform:translate(-8px,-30px)}"
-        "100%{transform:translate(18px,-6px)}}"
-        "@keyframes glow{50%{opacity:.2}}"
-        ".star{opacity:0;animation:star 9s ease-in 5s infinite}"
+        ".slice{transform-origin:450px 1396px;transform-box:view-box;animation:slice 4s linear infinite}"
+        "@keyframes slice{from{transform:translateY(0) scaleY(.15)}to{transform:translateY(92px) scaleY(1)}}"
+        ".grid{animation:grid 2.2s cubic-bezier(.55,0,1,.45) infinite}"
+        "@keyframes grid{from{transform:translateY(0)}to{transform:translateY(110px)}}"
+        ".twinkle{animation:twinkle 4s ease-in-out infinite}"
+        "@keyframes twinkle{50%{opacity:.2}}"
+        ".star{opacity:0;animation:star 5s ease-in 2s infinite}"
         "@keyframes star{0%{opacity:0;transform:translate(0,0)}3%{opacity:1}"
-        "12%,100%{opacity:0;transform:translate(260px,82px)}}"
+        "22%,100%{opacity:0;transform:translate(260px,82px)}}"
         ".code{transform-box:fill-box;transform-origin:left;animation:code 6s ease-out infinite both}"
         "@keyframes code{0%{transform:scaleX(0)}8%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.fly,.star,.code{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: CachyOS (Arch-based). Window manager: niri, on Wayland. Shell: zsh. "
@@ -325,7 +330,7 @@ def desktop(theme):
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-2": desktop}
+PANELS = {"linux-desktop-3": desktop}
 
 
 def main():
