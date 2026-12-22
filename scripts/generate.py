@@ -4,8 +4,8 @@
     pip install fonttools uharfbuzz
     python3 scripts/generate.py
 
-Every panel is 900 wide and a whole number of rack units tall, so the rails,
-screws and unit numbers line up. All lettering is converted to paths.
+Every panel is a 900 wide faceplate with the same screws and left margin, so the
+stack reads as one rack. All lettering is converted to paths.
 """
 
 from pathlib import Path
@@ -18,39 +18,17 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent.parent
 
 W = 900
-U = 90                      # height of one rack unit
-POST = 58                   # width of each rail post
-PLATE_X0, PLATE_X1 = POST, W - POST
-LEFT, RIGHT = 112, W - 112  # content grid inside the faceplate
+LEFT, RIGHT = 80, W - 80    # content grid, shared by every panel
 
 ORANGE = "#E8590C"
 AMBER = "#E0A100"
-INK = "#16181A"             # lettering on orange
-TAPE = "#DCD1A8"
-TAPE_INK = "#1E2022"
 
 THEMES = {
-    "dark": dict(bg="#16181A", metal="#24282B", line="#3A4045", text="#E8E4DA",
-                 soft="#B3B0A8", recess="#1B1E20", screw="#30353A",
-                 bezel="#0F1011"),
-    "light": dict(bg="#F3F0E8", metal="#E2DDD1", line="#B9B2A3", text="#1E2022",
-                  soft="#47494B", recess="#D5CFC1", screw="#CFC8B8",
-                  bezel="#1E2022"),
+    "dark": dict(metal="#24282B", line="#3A4045", text="#E8E4DA",
+                 soft="#B3B0A8", recess="#16181A"),
+    "light": dict(metal="#E2DDD1", line="#B9B2A3", text="#1E2022",
+                  soft="#47494B", recess="#F3F0E8"),
 }
-
-# Top to bottom: name and height in units. Real racks number from the bottom.
-RACK = [("nameplate", 7), ("project", 3), ("incident", 5), ("patch", 3),
-        ("contact", 1)]
-
-
-def first_unit(name):
-    """Highest unit number occupied by a panel."""
-    top = sum(h for _, h in RACK)
-    for n, h in RACK:
-        if n == name:
-            return top
-        top -= h
-    raise KeyError(name)
 
 
 class Font:
@@ -80,19 +58,22 @@ BOLD = Font("b", "BarlowCondensed-Bold.ttf")
 SEMI = Font("s", "BarlowCondensed-SemiBold.ttf")
 MED = Font("m", "BarlowCondensed-Medium.ttf")
 MONO = Font("t", "B612Mono-Regular.ttf")
-HAND = Font("h", "Kalam-Regular.ttf")
 
 
 class Panel:
-    def __init__(self, name, theme):
-        self.name = name
-        self.units = dict(RACK)[name]
-        self.h = self.units * U
-        self.c = THEMES[theme]
+    def __init__(self, height, theme):
+        self.h = height
+        self.c = c = THEMES[theme]
         self.defs = {}
         self.body = []
         self.style = ""
-        self.chassis()
+        self.add(f'<rect x="1" y="1" width="{W - 2}" height="{height - 2}" rx="10" '
+                 f'fill="{c["metal"]}" stroke="{c["line"]}" stroke-width="2"/>')
+        for x in (32, W - 32):
+            for y in (32, height - 32):
+                self.add(f'<circle cx="{x}" cy="{y}" r="8" fill="none" stroke="{c["line"]}" '
+                         f'stroke-width="2"/><path d="M{x - 4} {y + 4}l8 -8" '
+                         f'stroke="{c["line"]}" stroke-width="2"/>')
 
     def add(self, markup):
         self.body.append(markup)
@@ -120,61 +101,6 @@ class Panel:
                  f'scale({s:.5f} {-s:.5f})">{"".join(uses)}</g>')
         return w
 
-    def screw(self, x, y, angle):
-        c = self.c
-        self.add(
-            f'<g transform="translate({x} {y})">'
-            f'<circle r="11" fill="{c["screw"]}" stroke="{c["soft"]}" stroke-width="1.5"/>'
-            f'<path transform="rotate({angle})" d="M-6 0H6M0 -6V6" fill="none" '
-            f'stroke="{c["soft"]}" stroke-width="2.5" stroke-linecap="round"/></g>')
-
-    def chassis(self):
-        c = self.c
-        self.add(f'<rect width="{W}" height="{self.h}" fill="{c["bg"]}"/>')
-        # Faceplate, with a hairline gap above and below it.
-        self.add(f'<rect x="{PLATE_X0}" y="3" width="{PLATE_X1 - PLATE_X0}" '
-                 f'height="{self.h - 6}" rx="3" fill="{c["metal"]}" '
-                 f'stroke="{c["line"]}" stroke-width="2"/>')
-        # Rail posts: square cage-nut holes, three to a unit.
-        for x in (1, W - POST + 7):
-            self.add(f'<path d="M{x} 0V{self.h}M{x + POST - 8} 0V{self.h}" '
-                     f'stroke="{c["line"]}" stroke-width="2"/>')
-        top = first_unit(self.name)
-        for i in range(self.units):
-            y = i * U
-            for hx in (40, W - 52):
-                for k in (15, 45, 75):
-                    self.add(f'<rect x="{hx}" y="{y + k - 6}" width="12" height="12" '
-                             f'fill="{c["recess"]}" stroke="{c["line"]}" stroke-width="2"/>')
-            self.add(f'<path d="M2 {y}h{POST - 10}M{W - POST + 8} {y}h{POST - 10}" '
-                     f'stroke="{c["line"]}" stroke-width="2"/>')
-            self.text(20, y + 54, str(top - i), MONO, 26, c["soft"], "middle")
-        # Faceplate ears.
-        seed = top * 37
-        for n, x in enumerate((PLATE_X0 + 22, PLATE_X1 - 22)):
-            for m, y in enumerate((30, self.h - 30)):
-                self.screw(x, y, (seed + n * 53 + m * 29) % 90)
-
-    def slots(self, x, y, count, length, pitch=16):
-        for i in range(count):
-            self.add(f'<rect x="{x + i * pitch}" y="{y}" width="6" height="{length}" '
-                     f'rx="3" fill="{self.c["recess"]}" stroke="{self.c["line"]}" '
-                     f'stroke-width="1.5"/>')
-
-    def tape(self, cx, cy, text, angle):
-        """A strip of masking tape with a handwritten note and torn ends."""
-        w, h = self.width(HAND, text, 34) + 44, 56
-        x0, y0 = -w / 2, -h / 2
-        torn = [(x0, y0), (-x0, y0)]
-        torn += [(-x0 + dx, y0 + dy) for dx, dy in ((-5, 9), (2, 20), (-4, 33), (1, 45), (-3, h))]
-        torn += [(x0, -y0)]
-        torn += [(x0 + dx, y0 + dy) for dx, dy in ((5, 46), (-1, 32), (4, 21), (-2, 10))]
-        pts = " ".join(f"{x:.0f},{y:.0f}" for x, y in torn)
-        self.add(f'<g transform="translate({cx} {cy}) rotate({angle})">'
-                 f'<polygon points="{pts}" fill="{TAPE}"/>')
-        self.text(0, 12, text, HAND, 34, TAPE_INK, "middle")
-        self.add("</g>")
-
     def svg(self, label):
         defs = "".join(f'<path id="{k}" d="{d}"/>' for k, d in self.defs.items())
         style = f"<style>{self.style}</style>" if self.style else ""
@@ -184,72 +110,70 @@ class Panel:
 
 
 def nameplate(theme):
-    p = Panel("nameplate", theme)
+    p = Panel(420, theme)
     c = p.c
-    p.slots(RIGHT - 7 * 16 + 10, 524, 7, 56)
+    p.text(LEFT - 4, 186, "Devender Singh", BOLD, 128, c["text"], track=0.5)
 
-    p.text(LEFT - 6, 226, "Devender", BOLD, 164, c["text"], track=1)
-    p.text(LEFT - 6, 368, "Singh", BOLD, 164, c["text"], track=1)
-    p.text(RIGHT, 368, "Delhi, India", MONO, 26, c["text"], "end")
+    p.add(f'<circle class="blink" cx="{LEFT + 9}" cy="232" r="9" fill="{ORANGE}"/>')
+    p.text(LEFT + 34, 245, "Looking for DevOps / Linux engineer roles", MED, 40, c["text"])
 
-    role = "Looking for DevOps / Linux engineer roles"
-    w = p.width(SEMI, role, 36, 0.5)
-    p.add(f'<rect x="{LEFT}" y="432" width="{w + 36:.0f}" height="56" rx="3" fill="{ORANGE}"/>')
-    p.text(LEFT + 18, 472, role, SEMI, 36, INK, track=0.5)
+    p.add(f'<path d="M{LEFT} 292H{RIGHT}" stroke="{c["line"]}" stroke-width="2"/>')
+    p.text(LEFT, 342, "Final-year CSE, Data Science", MONO, 26, c["soft"])
+    p.text(LEFT, 378, "Graduating mid-2027", MONO, 26, c["soft"])
+    p.text(RIGHT, 378, "Delhi, India", MONO, 26, c["soft"], "end")
 
-    p.text(LEFT, 542, "Final-year CSE, Data Science", MONO, 26, c["soft"])
-    p.text(LEFT, 578, "Graduating mid-2027", MONO, 26, c["soft"])
+    p.style = (".blink{animation:b 3.2s ease-in-out infinite}"
+               "@keyframes b{0%,50%,100%{opacity:1}75%{opacity:.25}}"
+               "@media (prefers-reduced-motion:reduce){.blink{animation:none}}")
     return p.svg("Devender Singh. Looking for DevOps and Linux engineer roles. "
                  "Delhi, India. Final-year CSE (Data Science) student, "
                  "graduating mid-2027.")
 
 
-def incident(theme):
-    p = Panel("incident", theme)
+def project(theme):
+    p = Panel(230, theme)
     c = p.c
-    p.text(LEFT - 2, 94, "13 failed nightly runs", BOLD, 62, c["text"], track=0.5)
-    p.text(LEFT, 138, "mcu-explorer, December 2026", MONO, 26, c["soft"])
+    p.text(LEFT - 2, 112, "mcu-explorer", BOLD, 68, c["text"], track=0.5)
+    p.text(LEFT, 164, "Marvel films and series", MED, 34, c["soft"])
 
-    pitch, gap, r = 49, 28, 17
-    span = 12 * pitch + gap
-    x0 = (W - span) / 2
-    xs = [x0 + i * pitch + (gap if i >= 9 else 0) for i in range(13)]
-    cy = 216
-
-    # Recessed light bar, one window for each cause.
-    for a, b in ((xs[0], xs[8]), (xs[9], xs[12])):
-        p.add(f'<rect x="{a - 24:.1f}" y="{cy - 34}" width="{b - a + 48:.1f}" height="68" '
-              f'rx="6" fill="{c["recess"]}" stroke="{c["line"]}" stroke-width="2"/>')
-    for i, x in enumerate(xs):
-        colour = ORANGE if i < 9 else AMBER
-        p.add(f'<circle cx="{x:.1f}" cy="{cy}" r="{r + 5}" fill="{c["bezel"]}"/>')
-        cls = ' class="blink"' if i == 12 else ""
-        p.add(f'<g{cls}><circle cx="{x:.1f}" cy="{cy}" r="{r}" fill="{colour}"/>'
-              f'<path d="M{x - 9:.1f} {cy - 2}a9 9 0 0 1 7 -7" fill="none" stroke="#FFF" '
-              f'stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/></g>')
-        p.text(x, 282, str(i + 1), MONO, 26, c["soft"], "middle")
-
-    for a, b, title, when in ((xs[0], xs[8], "Pull request blocked", "9 to 17 Dec"),
-                              (xs[9], xs[12], "Tests broke", "18 to 21 Dec")):
-        mid = (a + b) / 2
-        p.add(f'<path d="M{a - 18:.1f} 300v12H{b + 18:.1f}v-12M{mid:.1f} 312v10" '
-              f'fill="none" stroke="{c["soft"]}" stroke-width="2"/>')
-        p.text(mid, 364, title, SEMI, 40, c["text"], "middle", track=0.5)
-        p.text(mid, 404, when, MONO, 26, c["soft"], "middle")
-
-    p.tape(712, 90, "not fixed yet", -3.5)
-
-    # The newest run is still failing, so its light is the one that blinks.
-    p.style = (".blink{animation:b 2.8s ease-in-out infinite}"
-               "@keyframes b{0%,45%,100%{opacity:1}60%,85%{opacity:.2}}"
-               "@media (prefers-reduced-motion:reduce){.blink{animation:none}}")
-    return p.svg("13 failed nightly runs of mcu-explorer, 9 to 21 December 2026, shown "
-                 "as 13 status lights. Runs 1 to 9, 9 to 17 December: pull request "
-                 "blocked. Runs 10 to 13, 18 to 21 December: tests broke. "
-                 "Not fixed yet.")
+    # Two drive bays.
+    for i, label in enumerate(("nightly sync", "154 tests")):
+        y = 48 + i * 74
+        x = RIGHT - 330
+        p.add(f'<rect x="{x}" y="{y}" width="330" height="60" rx="5" fill="{c["recess"]}" '
+              f'stroke="{c["line"]}" stroke-width="2"/>'
+              f'<path d="M{x + 22} {y + 14}v32M{x + 32} {y + 14}v32" stroke="{c["line"]}" '
+              f'stroke-width="4" stroke-linecap="round"/>'
+              f'<circle cx="{x + 302}" cy="{y + 30}" r="6" fill="{AMBER}"/>')
+        p.text(x + 56, y + 39, label, MONO, 26, c["text"])
+    return p.svg("mcu-explorer, Marvel films and series. Nightly sync, 154 tests. "
+                 "Links to the repository.")
 
 
-PANELS = {"nameplate": nameplate, "incident": incident}
+def tools(theme):
+    p = Panel(270, theme)
+    c = p.c
+    names = ("Linux", "systemd", "pacman", "git", "GitHub Actions")
+    xs = [LEFT + 60 + i * 155 for i in range(len(names))]
+    p.text(LEFT, 72, "CachyOS (Arch-based), every day", MED, 34, c["text"])
+    for x, name in zip(xs, names):
+        p.add(f'<rect x="{x - 30}" y="112" width="60" height="48" rx="5" '
+              f'fill="{c["recess"]}" stroke="{c["line"]}" stroke-width="2"/>'
+              f'<path d="M{x - 14} 112v10M{x - 5} 112v10M{x + 4} 112v10M{x + 13} 112v10" '
+              f'stroke="{c["soft"]}" stroke-width="2"/>')
+        p.text(x, 236, name, SEMI, 30, c["text"], "middle", track=0.5)
+    # Patch cables, each drawn from a plug seated in its port.
+    for a, b, colour in ((0, 2, ORANGE), (3, 4, AMBER)):
+        x1, x2 = xs[a], xs[b]
+        p.add(f'<path d="M{x1} 148C{x1} 214 {x2} 214 {x2} 148" fill="none" '
+              f'stroke="{colour}" stroke-width="5" stroke-linecap="round"/>')
+        for x in (x1, x2):
+            p.add(f'<rect x="{x - 11}" y="132" width="22" height="22" rx="3" fill="{colour}"/>')
+    return p.svg("Daily system: CachyOS (Arch-based). Tools: Linux, systemd, pacman, "
+                 "git, GitHub Actions.")
+
+
+PANELS = {"nameplate": nameplate, "project": project, "tools": tools}
 
 
 def main():
