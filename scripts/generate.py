@@ -20,7 +20,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 1616
+W, H = 900, 1700
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -228,7 +228,7 @@ def desktop(theme):
     appear(p, 4.1, cursor)
 
     # Window 3: skills. An empty key continues the row above.
-    window(p, 20, 936, 860, 384)
+    window(p, 20, 936, 860, 468)
     prompt(p, 52, 988, "skills", 4.3)
     skills = (
         ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
@@ -242,20 +242,32 @@ def desktop(theme):
         ("tools", "orange", (("git", "git"), ("GitHub", "github"),
                              ("GitHub Actions", "githubactions"))),
     )
-    for n, (key, colour, items) in enumerate(skills):
-        def line():
-            y = 1048 + n * 42
-            if key:
-                p.text(52, y, key, BOLD, 26, c["key"])
-            x = 260
-            for name, slug in items:
-                p.icon(slug, x, y - 22, 26, c[colour])
-                p.text(x + 34, y, name, REGULAR, 26, c["text"])
-                x += 34 + REGULAR.width(name, 26) + 22
-            assert x - 22 <= 852, f"skill row {n} is too wide"
-        appear(p, 4.9 + n * 0.11, line)
+    # One chip per skill. They pop in, then a highlight passes across them.
+    y, count, group = 1016, 0, ""
+    for key, colour, items in skills:
+        if key:
+            def label():
+                p.text(52, y + 31, key, BOLD, 26, c[colour])
+            appear(p, 4.8 + count * 0.05, label)
+        x = 214
+        for name, slug in items:
+            w = 60 + REGULAR.width(name, 26)
+            start = len(p.body)
+            p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" fill="{c["desk"]}"/>'
+                  f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" '
+                  f'fill="none" stroke="{c[colour]}" stroke-width="2" '
+                  f'style="animation-delay:{6.5 + count * 0.12:.2f}s"/>')
+            p.icon(slug, x + 12, y + 9, 26, c[colour])
+            p.text(x + 46, y + 31, name, REGULAR, 26, c["text"])
+            p.body[start:] = [f'<g class="pop" style="animation-delay:{4.8 + count * 0.05:.2f}s">',
+                              *p.body[start:], "</g>"]
+            x += w + 10
+            count += 1
+        assert x - 10 <= 860, f"skill row at {y} is too wide"
+        y += 54
 
     # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
+    p.add('<g transform="translate(0 84)">')
     top, horizon, bottom = 1336, 1486, 1596
     p.add(f'<clipPath id="wall"><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12"/>'
           f'</clipPath><g clip-path="url(#wall)">'
@@ -299,7 +311,7 @@ def desktop(theme):
               f'style="transform:translateY({still:.0f}px);animation-delay:-{i * 2.2 / 6:.2f}s"/>')
     p.add(f'<path d="M20 {horizon}H880" stroke="{c["aqua"]}" stroke-width="3"/>')
     p.add(f'</g><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12" fill="none" '
-          f'stroke="{c["line"]}" stroke-width="3"/>')
+          f'stroke="{c["line"]}" stroke-width="3"/></g>')
 
     p.style = (
         ".in{animation:in .45s ease-out both}"
@@ -312,6 +324,10 @@ def desktop(theme):
         "@keyframes slice{from{transform:translateY(0) scaleY(.15)}to{transform:translateY(92px) scaleY(1)}}"
         ".grid{animation:grid 2.2s cubic-bezier(.55,0,1,.45) infinite}"
         "@keyframes grid{from{transform:translateY(0)}to{transform:translateY(110px)}}"
+        ".pop{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}"
+        "@keyframes pop{from{opacity:0;transform:scale(.6)}}"
+        ".glint{stroke-opacity:.35;animation:glint 7s ease-in-out infinite}"
+        "@keyframes glint{0%,14%,100%{stroke-opacity:.35}6%{stroke-opacity:1}}"
         ".twinkle{animation:twinkle 4s ease-in-out infinite}"
         "@keyframes twinkle{50%{opacity:.2}}"
         ".star{opacity:0;animation:star 5s ease-in 2s infinite}"
@@ -320,7 +336,7 @@ def desktop(theme):
         ".code{transform-box:fill-box;transform-origin:left;animation:code 6s ease-out infinite both}"
         "@keyframes code{0%{transform:scaleX(0)}8%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code,.pop,.glint{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: CachyOS (Arch-based). Window manager: niri, on Wayland. Shell: zsh. "
@@ -330,7 +346,7 @@ def desktop(theme):
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-3": desktop}
+PANELS = {"linux-desktop-4": desktop}
 
 
 def main():
