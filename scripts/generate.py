@@ -8,9 +8,12 @@ Palette: https://github.com/sainnhe/everforest (medium contrast).
 All lettering is converted to paths, because GitHub will not load fonts in SVGs.
 """
 
+import hashlib
 import io
+import json
 import random
 import re
+import textwrap
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -113,7 +116,7 @@ class Panel:
     def svg(self, label):
         defs = "".join(f'<path id="{k}" d="{d}"/>' for k, d in self.defs.items())
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
-                f'viewBox="0 0 {self.w} {self.h}" role="img" aria-label="{escape(label)}">'
+                f'viewBox="0 0 {self.w} {self.h}" role="img" aria-label="{escape(label, {'"': '&quot;'})}">'
                 f'<style>{self.style}</style><defs>{defs}</defs>'
                 f'<clipPath id="screen"><rect width="{self.w}" height="{self.h}" rx="18"/></clipPath>'
                 f'<g clip-path="url(#screen)">{"".join(self.body)}</g></svg>\n')
@@ -147,31 +150,88 @@ def icon_line(p, shape, x, y, colour):
           f'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>')
 
 
-def projects_window(p, x, y, w):
-    window(p, x, y, w, 210)
-    prompt(p, x + 32, y + 48, "make projects", 6.4)
+SHOWN = 3   # projects drawn in the picture; the README links them all
 
-    def entry():
+
+def load_projects():
+    """projects.json: a list of {"name", "about", "link"}, with an optional "site"."""
+    projects = json.loads((ROOT / "projects.json").read_text())
+    for entry in projects:
+        missing = [key for key in ("name", "about", "link") if not entry.get(key)]
+        if missing:
+            raise SystemExit(f"projects.json: {entry.get('name', 'an entry')} needs {', '.join(missing)}")
+        for key in ("link", "site"):
+            if entry.get(key) and not entry[key].startswith("https://"):
+                raise SystemExit(f"projects.json: {entry['name']}: {key} must start with https://")
+    return projects
+
+
+def projects_height():
+    """A card for each project shown, then a line saying more are coming."""
+    shown = min(len(load_projects()), SHOWN)
+    return 210 + 134 * shown
+
+
+def wrap(text, width, lines=2):
+    """Break text into at most this many lines, ending in ... if it will not fit."""
+    out = textwrap.wrap(text, width)
+    if len(out) > lines:
+        out = out[:lines]
+        out[-1] = out[-1][:width - 3].rstrip() + "..."
+    return out
+
+
+def projects_window(p, x, y, w, h):
+    projects = load_projects()[:SHOWN]
+    window(p, x, y, w, h)
+    prompt(p, x + 32, y + 48, "ls projects", 6.4)
+
+    def empty():
         cx, cy = x + 70, y + 131
         p.add(f'<circle cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["line"]}" stroke-width="8"/>'
               f'<circle class="spin" cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["yellow"]}" '
               f'stroke-width="8" stroke-linecap="round" stroke-dasharray="50 120"/>')
-        p.text(x + 120, y + 124, "still compiling", BOLD, 40, p.c["yellow"])
-        p.text(x + 120, y + 166, "New work ships here soon", REGULAR, 30, p.c["text"])
-    card(p, x + 20, y + 70, w - 40, 122, "yellow", 7.0, entry)
+        p.text(x + 120, y + 124, "in the pipeline", BOLD, 40, p.c["yellow"])
+        p.text(x + 120, y + 166, "More projects on the way", REGULAR, 30, p.c["text"])
+
+    if not projects:
+        card(p, x + 20, y + 70, w - 40, 122, "yellow", 7.0, empty)
+    for n, entry in enumerate(projects):
+        top = y + 70 + n * 134
+
+        def one():
+            p.icon("github", x + w - 72, top + 14, 30, p.c["soft"])
+            p.text(x + 40, top + 40, wrap(entry["name"], int((w - 130) / 19), 1)[0], BOLD, 32, p.c["yellow"])
+            for i, line in enumerate(wrap(entry["about"], int((w - 80) / 15.6))):
+                p.text(x + 40, top + 76 + i * 32, line, REGULAR, 26, p.c["text"])
+        card(p, x + 20, top, w - 40, 122, "yellow", 7.0 + n * 0.2, one)
+
+    def more():
+        # The build is still running: there is more on the way.
+        top = y + 70 + len(projects) * 134
+        cx, cy = x + 70, top + 61
+        p.add(f'<circle cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["line"]}" stroke-width="8"/>'
+              f'<circle class="spin" cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["yellow"]}" '
+              f'stroke-width="8" stroke-linecap="round" stroke-dasharray="50 120"/>')
+        p.text(x + 120, top + 54, "in the pipeline", BOLD, 32, p.c["yellow"])
+        p.text(x + 120, top + 92, "More projects on the way", REGULAR, 26, p.c["text"])
+    if projects:
+        card(p, x + 20, y + 70 + len(projects) * 134, w - 40, 122, "yellow", 7.4, more)
 
 
-def contact_window(p, x, y, w):
-    window(p, x, y, w, 210)
+def contact_window(p, x, y, w, h):
+    window(p, x, y, w, h)
     prompt(p, x + 32, y + 48, "contact", 7.4)
 
+    y_mid = y + (h - 210) / 2
+
     def entry():
-        p.add(f'<g transform="translate({x + 46} {y + 107}) scale(2)">')
+        p.add(f'<g transform="translate({x + 46} {y_mid + 107}) scale(2)">')
         icon_line(p, "M3 5H21V19H3ZM3 6L12 13L21 6", 0, 0, "orange")
         p.add("</g>")
-        p.text(x + 118, y + 124, "email", BOLD, 30, p.c["orange"])
-        p.text(x + 118, y + 166, EMAIL, REGULAR, 40, p.c["text"])
-    card(p, x + 20, y + 70, w - 40, 122, "orange", 8.0, entry)
+        p.text(x + 118, y_mid + 124, "email", BOLD, 30, p.c["orange"])
+        p.text(x + 118, y_mid + 166, EMAIL, REGULAR, 40, p.c["text"])
+    card(p, x + 20, y + 70, w - 40, h - 88, "orange", 8.0, entry)
 
 
 def window(p, x, y, w, h, active=False):
@@ -222,32 +282,26 @@ def boot_screen(p):
 
     p.add(f'<g class="boot"><rect width="{p.w}" height="{p.h}" fill="{c["desk"]}"/>')
 
-    # The rain: a faint far layer behind a bright near one, for depth.
-    length, step = 11, 32
+    # The rain: columns of code falling at their own speeds. Kept light, so
+    # that each frame is quick to draw.
+    length, step = 10, 32
     drops = 2 if p.w > p.h else 3
-    p.add(f'<radialGradient id="glow"><stop offset="0" stop-color="{c["green"]}" stop-opacity=".7"/>'
-          f'<stop offset="1" stop-color="{c["green"]}" stop-opacity="0"/></radialGradient>')
+    reach = p.h + length * step
     p.add('<g class="rain">')
-    for scale, gap, slow, strength, ends in ((.6, 104, 1.6, .4, False), (1, 52, 1, 1, True)):
-        p.add(f'<g transform="scale({scale})" opacity="{strength}">')
-        width, reach = p.w / scale, p.h / scale + length * step
-        for x in range(14, int(width) - 20, gap):
-            secs = reach / rng.uniform(480, 720) * slow
-            offset = rng.random()
-            for drop in range(drops):
-                late = secs * ((offset + drop / drops) % 1)
-                p.add(f'<g class="fall" style="--to:{p.h / scale:.0f}px;animation-duration:{secs:.2f}s;'
-                      f'animation-delay:-{late:.2f}s">')
-                for i in range(length):
-                    head = ends and i == length - 1
-                    if head:
-                        p.add(f'<circle cx="{x + 8}" cy="{i * step - 9}" r="26" fill="url(#glow)"/>')
-                    p.add(f'<g opacity="{1 if head else (i + 1) / length * .85:.2f}">')
-                    p.text(x, i * step, rng.choice("01ABCDEF{}<>$#/|=+*;:"), BOLD if head else REGULAR, 26,
-                           c["text" if head else "green"])
-                    p.add("</g>")
+    for x in range(14, p.w - 20, 52):
+        secs = reach / rng.uniform(480, 720)
+        offset = rng.random()
+        for drop in range(drops):
+            late = secs * ((offset + drop / drops) % 1)
+            p.add(f'<g class="fall" style="--to:{p.h}px;animation-duration:{secs:.2f}s;'
+                  f'animation-delay:-{late:.2f}s">')
+            for i in range(length):
+                head = i == length - 1
+                p.add(f'<g opacity="{1 if head else (i + 1) / length * .85:.2f}">')
+                p.text(x, i * step, rng.choice("01ABCDEF{}<>$#/|=+*;:"), BOLD if head else REGULAR, 26,
+                       c["text" if head else "green"])
                 p.add("</g>")
-        p.add("</g>")
+            p.add("</g>")
     p.add("</g>")
 
     # Centred on the wide screen; kept near the top on a phone, where only
@@ -288,8 +342,39 @@ def boot_screen(p):
     p.add(f'<rect y="{p.h - 8}" width="{p.w}" height="8" fill="{c["green"]}"/></g>')
 
 
+def projects_label():
+    listed = "; ".join(f"{e['name']}, {e['about']}" for e in load_projects())
+    if listed:
+        return f"Projects: {listed}. More in the pipeline."
+    return "Projects: in the pipeline, more on the way."
+
+
+SETTLE = 30   # seconds after which the loops stop
+
+
+def settle(style):
+    """Make every endless animation finite.
+
+    The browser redraws the whole picture for as long as anything in it moves,
+    so one endless loop keeps a processor core busy for good. Each comes to
+    rest in its still position after about SETTLE seconds.
+    """
+    def finite(match):
+        rule, seconds = match.group(0), float(match.group(2))
+        if match.group(1) == "cloud":   # hold where it is rather than jump back
+            return rule.replace("infinite", f"{SETTLE / seconds:.2f} forwards")
+        if match.group(1) == "fall":    # only needed while the opening is up
+            return rule.replace("infinite", "4")
+        return rule.replace("infinite", str(max(1, round(SETTLE / seconds)))).replace(" both", "")
+
+    style = re.sub(r"animation:(\w+) ([\d.]+)s[^;}\"]*?infinite(?: alternate| both)?", finite, style)
+    return style
+
+
 def desktop(theme, wide=False):
-    p = Panel(WIDE_W, WIDE_H, theme) if wide else Panel(W, H, theme)
+    tail = projects_height()
+    p = (Panel(WIDE_W, WIDE_H + tail - 210, theme) if wide
+         else Panel(W, H + tail - 210, theme))
     c = p.c
 
     left = 640 if wide else 860   # width of whoami and fetch
@@ -605,11 +690,11 @@ def desktop(theme, wide=False):
     cuts.append(len(p.body))
     # The windows open one after another, the way a tiling desktop fills up.
     # Projects and contact: a third row when wide, stacked at the foot when tall.
-    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1790, 860), (20, 2016, 860))
+    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1790, 860), (20, 1790 + tail + 16, 860))
     extra = []
     for draw, spot in zip((projects_window, contact_window), spots):
         start = len(p.body)
-        draw(p, *spot)
+        draw(p, *spot, tail)
         extra.append(p.body[start:])
         del p.body[start:]
     parts = [p.body[a:b] for a, b in zip(cuts, cuts[1:])]
@@ -624,11 +709,11 @@ def desktop(theme, wide=False):
     for n, part in enumerate(parts):
         opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.18:.2f}s">',
                    *part, "</g>"]
-    p.body[cuts[0]:] = opened
+    p.body[cuts[0]:] = ['<g class="stage">', *opened, "</g>"]
 
     boot_screen(p)
 
-    length_px = 11 * 32   # the height of one rain column
+    length_px = 10 * 32   # the height of one rain column
     p.style = (
         ".open{transform-box:fill-box;transform-origin:center;"
         "animation:open .9s cubic-bezier(.16,1,.3,1) both}"
@@ -642,6 +727,7 @@ def desktop(theme, wide=False):
         f".fall{{animation:fall 2s linear infinite}}@keyframes fall{{from{{transform:translateY(-{length_px}px)}}"
         "to{transform:translateY(var(--to))}}"
         ".scr{opacity:0;animation:scr .24s ease-in-out}@keyframes scr{50%{opacity:.85}}"
+        ".stage{animation:stage 3.8s}@keyframes stage{0%,100%{visibility:hidden}}"
         ".dot{animation:dot .4s ease-out both}"
         "@keyframes dot{from{opacity:0}}"
         ".rise{animation:rise 1.5s cubic-bezier(.16,1,.3,1) both}"
@@ -685,7 +771,8 @@ def desktop(theme, wide=False):
         ".key{animation:key 1.2s ease-out infinite}"
         "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.stage,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
+    p.style = settle(p.style)
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
@@ -693,19 +780,43 @@ def desktop(theme, wide=False):
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
                  "React, MySQL. Cloud: Docker, AWS, Vercel. Systems: Linux, Arch, Windows, macOS, NixOS, BSD, systemd, pacman. Editors: Vim, "
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions. "
-                 f"Projects: still compiling, new work ships here soon. Email: {EMAIL}.")
+                 f"{projects_label()} Email: {EMAIL}.")
 
 
-PANELS = {"linux-desktop-15": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-15-tall": desktop}
+def update_readme(tag):
+    """Point the README at the new images and relist the projects under them."""
+    path = ROOT / "README.md"
+    text = path.read_text()
+    text = re.sub(r"linux-desktop-[0-9a-f]+(?=(-tall)?-(dark|light)\.svg)", f"linux-desktop-{tag}", text)
+    label = escape(projects_label(), {'"': "&quot;"})
+    text = re.sub(r"Projects: .*?(?= Email: )", lambda _: label, text)
+    links = []
+    for entry in load_projects():
+        line = (f'  <a href="{escape(entry["link"], {chr(34): "&quot;"})}"><b>{escape(entry["name"])}</b></a>: '
+                f'{escape(entry["about"])}')
+        if entry.get("site"):
+            line += f' (<a href="{escape(entry["site"], {chr(34): "&quot;"})}">live site</a>)'
+        links.append(line + "<br>")
+    block = "\n".join(["<!-- projects:start -->", '<p align="center">', *links, "</p>",
+                       "<!-- projects:end -->"]) if links else "<!-- projects:start -->\n<!-- projects:end -->"
+    text, found = re.subn(r"<!-- projects:start -->.*?<!-- projects:end -->", lambda _: block, text,
+                          flags=re.S)
+    if not found:
+        text = text.rstrip() + "\n\n" + block + "\n"
+    path.write_text(text)
 
 
 def main():
     out = ROOT / "assets"
     out.mkdir(exist_ok=True)
-    for name, draw in PANELS.items():
-        for theme in THEMES:
-            (out / f"{name}-{theme}.svg").write_text(draw(theme))
+    images = {(suffix, theme): desktop(theme, wide=not suffix)
+              for suffix in ("", "-tall") for theme in THEMES}
+    tag = hashlib.sha256("".join(images.values()).encode()).hexdigest()[:8]
+    for old in out.glob("linux-desktop-*.svg"):
+        old.unlink()
+    for (suffix, theme), svg in images.items():
+        (out / f"linux-desktop-{tag}{suffix}-{theme}.svg").write_text(svg)
+    update_readme(tag)
 
 
 if __name__ == "__main__":
