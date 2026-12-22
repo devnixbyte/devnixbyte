@@ -4,8 +4,8 @@
 </picture>
 
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/calendar-f14f45b4-tall-dark.svg">
-  <img src="assets/calendar-f14f45b4-dark.svg" width="100%" alt="Contribution calendar for 2026: 41 contributions on 2 days.">
+  <source media="(max-width: 700px)" srcset="assets/calendar-c00c05c8-tall-dark.svg">
+  <img src="assets/calendar-c00c05c8-dark.svg" width="100%" alt="Contribution calendar for 2026: 42 contributions on 3 days.">
 </picture>
 
 <p align="center">
