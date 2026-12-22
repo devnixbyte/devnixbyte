@@ -29,15 +29,13 @@ THEMES = {
                  mid="#425047", near="#232A2E", green="#A7C080", aqua="#83C092",
                  blue="#7FBBB3", purple="#D699B6", red="#E67E80",
                  yellow="#DBBC7F", orange="#E69875", key="#A7C080", on="#232A2E",
-                 spark="#DBBC7F", peng="#56635F", belly="#D3C6AA",
-                 pupil="#232A2E"),
+                 spark="#DBBC7F",),
     "light": dict(desk="#E6E2CC", win="#FDF6E3", line="#BDC3AF", text="#4F5B62",
                   soft="#5C6A72", sky="#F4F0D9", orb="#DFA000", far="#E0DCC7",
                   mid="#BDC9A0", near="#829181", green="#8DA101", aqua="#35A77C",
                   blue="#3A94C5", purple="#DF69BA", red="#F85552",
                   yellow="#DFA000", orange="#F57D26", key="#5F6E00", on="#FDF6E3",
-                  spark="#F57D26", peng="#4F5B62", belly="#F4F0D9",
-                  pupil="#232A2E"),
+                  spark="#F57D26",),
 }
 
 
@@ -170,21 +168,26 @@ def desktop(theme):
     p = Panel(H, theme)
     c = p.c
 
-    # Top bar: workspaces, host, place.
-    window(p, 20, 20, 860, 60)
-    for i in range(5):
-        x = 34 + i * 46
-        if i == 0:
-            p.add(f'<rect x="{x}" y="31" width="40" height="38" rx="8" fill="{c["green"]}"/>')
-        p.text(x + 20, 59, str(i + 1), MEDIUM, 26, c["on"] if i == 0 else c["soft"], "middle")
-    p.text(W / 2, 59, "devnixbyte", MEDIUM, 26, c["text"], "middle")
-    p.text(860, 59, "Delhi, India", REGULAR, 26, c["soft"], "end")
+    # Top bar: one rounded strip with numbered workspaces, host and place.
+    def capsule(x, y, w, h, fill):
+        p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{h / 2}" fill="{fill}"/>')
+
+    capsule(20, 20, 860, 60, c["win"])
+    capsule(28, 28, 248, 44, c["desk"])
+    capsule(32, 32, 64, 36, c["green"])
+    p.text(64, 59, "1", BOLD, 26, c["on"], "middle")
+    for i in range(1, 5):
+        p.text(84 + i * 42, 59, str(i + 1), MEDIUM, 26, c["soft"], "middle")
+    p.text(W / 2, 59, "devnixbyte", BOLD, 26, c["text"], "middle")
+    w = REGULAR.width("Delhi, India", 26) + 44
+    capsule(872 - w, 28, w, 44, c["desk"])
+    p.text(872 - w / 2, 59, "Delhi, India", REGULAR, 26, c["text"], "middle")
 
     # Window 1: who.
     window(p, 20, 96, 860, 240)
     prompt(p, 52, 148, "whoami", 0.3)
-    appear(p, 0.9, lambda: p.text(50, 230, "Devender Singh", BOLD, 64, c["text"]))
-    appear(p, 1.2, lambda: p.text(52, 290, "Into DevOps, Linux and AI engineering",
+    appear(p, 0.9, lambda: p.text(51, 230, "Devender Singh", BOLD, 48, c["text"]))
+    appear(p, 1.2, lambda: p.text(52, 296, "Into DevOps, Linux and AI engineering",
                                   MEDIUM, 30, c["text"]))
 
     # Window 2: fetch.
@@ -192,22 +195,30 @@ def desktop(theme):
     prompt(p, 52, 404, "fetch", 1.6)
 
     def logo():
-        """A penguin. It blinks and waves now and then."""
-        coat, belly, beak = c["peng"], c["belly"], c["orange"]
-        p.add(f'<path d="M112 622C82 648 64 696 66 728C70 746 88 732 112 690Z" fill="{coat}"/>'
-              f'<path class="wave" d="M236 622C266 648 284 696 282 728C278 746 260 732 236 690Z" '
-              f'fill="{coat}"/>'
-              f'<path d="M174 470C128 470 112 510 112 562C112 612 84 650 84 712C84 772 122 800 174 800'
-              f'S264 772 264 712C264 650 236 612 236 562C236 510 220 470 174 470Z" fill="{coat}"/>'
-              f'<path d="M174 586C136 586 108 660 110 718C112 766 142 788 174 788S236 766 238 718'
-              f'C240 660 212 586 174 586Z" fill="{belly}"/>'
-              f'<ellipse cx="155" cy="532" rx="21" ry="26" fill="{belly}"/>'
-              f'<ellipse cx="193" cy="532" rx="21" ry="26" fill="{belly}"/>'
-              f'<g class="eyes" fill="{c["pupil"]}"><circle cx="160" cy="535" r="8"/>'
-              f'<circle cx="188" cy="535" r="8"/></g>'
-              f'<path d="M146 558Q174 540 202 558Q190 582 174 586Q158 582 146 558Z" fill="{beak}"/>'
-              f'<ellipse cx="132" cy="800" rx="38" ry="14" fill="{beak}"/>'
-              f'<ellipse cx="216" cy="800" rx="38" ry="14" fill="{beak}"/>')
+        """A laptop running a tiled desktop. Its terminal keeps printing lines."""
+        def box(x, y, w, h, fill, rx=4, extra=""):
+            p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
+                  f'fill="{fill}"{extra}/>')
+
+        box(58, 540, 232, 168, c["line"], 14)
+        box(68, 550, 212, 148, c["desk"], 6)
+        box(76, 558, 196, 10, c["win"])
+        box(76, 574, 120, 116, c["win"], 6, f' stroke="{c["green"]}" stroke-width="2"')
+        box(202, 574, 70, 55, c["sky"], 6)
+        box(202, 635, 70, 55, c["win"], 6)
+        p.add(f'<circle cx="252" cy="590" r="7" fill="{c["orb"]}"/>'
+              f'<path d="M202 620Q222 600 240 614T272 610V623Q272 629 266 629H208'
+              f'Q202 629 202 623Z" fill="{c["mid"]}"/>')
+        lines = ((84, 584, 70, "green"), (84, 598, 96, "text"), (96, 612, 62, "aqua"),
+                 (96, 626, 80, "blue"), (84, 640, 44, "yellow"), (84, 654, 90, "text"),
+                 (84, 668, 56, "orange"))
+        for i, (x, y, w, name) in enumerate(lines):
+            box(x, y, w, 6, c[name], 3, f' class="code" style="animation-delay:{i * 0.35:.2f}s"')
+        for i, (w, name) in enumerate(((44, "purple"), (30, "soft"), (52, "soft"))):
+            box(210, 647 + i * 13, w, 5, c[name], 2)
+        p.add(f'<path d="M34 712H314L298 732Q294 736 286 736H62Q54 736 50 732Z" '
+              f'fill="{c["line"]}"/>')
+        box(146, 712, 56, 7, c["desk"], 3)
     p.add('<g transform="translate(0 -10)">')
     appear(p, 2.1, logo)
     p.add("</g>")
@@ -243,9 +254,9 @@ def desktop(theme):
         ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
                                 ("JavaScript", "javascript"), ("Bash", "gnubash"))),
         ("", "green", (("Lua", "lua"), ("Nix", "nixos"), ("HTML", "html5"), ("CSS", "css"))),
-        ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"))),
-        ("systems", "blue", (("Linux", "linux"), ("Arch", "archlinux"), ("Windows", "windows"))),
-        ("", "blue", (("systemd", "systemd"), ("pacman", "pacman"))),
+        ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"), ("Vercel", "vercel"))),
+        ("systems", "blue", (("Linux", "linux"), ("Arch", "archlinux"), ("Windows", "windows"), ("macOS", "apple"))),
+        ("", "blue", (("BSD", "freebsd"), ("systemd", "systemd"), ("pacman", "pacman"))),
         ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"),
                                ("Helix", "helix"))),
         ("tools", "orange", (("git", "git"), ("GitHub", "github"),
@@ -301,23 +312,20 @@ def desktop(theme):
         ".star{opacity:0;animation:star 9s ease-in 5s infinite}"
         "@keyframes star{0%{opacity:0;transform:translate(0,0)}3%{opacity:1}"
         "12%,100%{opacity:0;transform:translate(260px,82px)}}"
-        ".eyes{transform-box:fill-box;transform-origin:center;animation:eyes 4.5s 3s infinite}"
-        "@keyframes eyes{0%,4%,100%{transform:scaleY(1)}2%{transform:scaleY(.1)}}"
-        ".wave{transform-origin:236px 630px;animation:wave 6s ease-in-out 4.5s infinite}"
-        "@keyframes wave{0%,24%,100%{transform:rotate(0)}6%,18%{transform:rotate(-38deg)}"
-        "12%{transform:rotate(-14deg)}}"
+        ".code{transform-box:fill-box;transform-origin:left;animation:code 6s ease-out infinite both}"
+        "@keyframes code{0%{transform:scaleX(0)}8%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.fly,.star,.eyes,.wave{animation:none}}")
+        "{.in,.type,.blink,.fly,.star,.code{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: CachyOS (Arch-based). Window manager: niri, on Wayland. Shell: zsh. "
                  "Terminal: Ghostty. Skills. "
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
-                 "React, MySQL. Systems: Linux, Arch, Windows, systemd, pacman. Editors: Vim, "
+                 "React, MySQL, Vercel. Systems: Linux, Arch, Windows, macOS, BSD, systemd, pacman. Editors: Vim, "
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop": desktop}
+PANELS = {"linux-desktop-2": desktop}
 
 
 def main():
