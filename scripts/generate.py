@@ -455,6 +455,13 @@ def desktop(theme, wide=False):
     p.add(f'<clipPath id="wall"><rect x="20" y="{sky}" width="860" height="{bottom - sky}" rx="12"/>'
           f'</clipPath><g clip-path="url(#wall)">'
           f'<rect x="20" y="{sky}" width="860" height="{bottom - sky}" fill="{c["desk"]}"/>')
+    p.add(f'<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">'
+          f'<stop offset="0" stop-color="{c["blue"]}" stop-opacity=".04"/>'
+          f'<stop offset=".55" stop-color="{c["purple"]}" stop-opacity=".2"/>'
+          f'<stop offset="1" stop-color="{c["orange"]}" stop-opacity=".45"/></linearGradient>'
+          f'<radialGradient id="halo"><stop offset=".45" stop-color="{c["yellow"]}" stop-opacity=".45"/>'
+          f'<stop offset="1" stop-color="{c["orange"]}" stop-opacity="0"/></radialGradient>'
+          f'<rect x="20" y="{sky}" width="860" height="{horizon - sky}" fill="url(#dusk)"/>')
     if wide:
         for x, y in ((96, 1290), (240, 1318), (382, 1284), (520, 1310), (664, 1288), (810, 1322)):
             p.add(f'<rect class="twinkle" x="{x}" y="{y}" width="5" height="5" fill="{c["text"]}"/>')
@@ -466,6 +473,13 @@ def desktop(theme, wide=False):
     p.add(f'<path class="star" d="M120 1352l70 22" stroke="{c["yellow"]}" stroke-width="3" '
           'stroke-linecap="round" fill="none"/>')
 
+    p.add(f'<path class="star late" d="M520 {sky + 14}l60 20" stroke="{c["aqua"]}" stroke-width="3" '
+          'stroke-linecap="round" fill="none"/>')
+    p.add(f'<circle class="halo" cx="450" cy="{horizon - 14}" r="185" fill="url(#halo)"/>')
+    p.add(f'<path d="M20 {horizon}V1446L70 1426L130 1452L196 1404L262 1450L330 1432L392 {horizon}Z'
+          f'M508 {horizon}L566 1436L628 1456L706 1402L770 1448L836 1424L880 1440V{horizon}Z" '
+          f'fill="{c["purple"]}" fill-opacity=".22"/>')
+
     # Sun: three flat bands, sliced by gaps that widen towards the horizon.
     p.add(f'<clipPath id="sun"><circle cx="450" cy="{horizon - 14}" r="112"/></clipPath>'
           '<g clip-path="url(#sun)">')
@@ -476,6 +490,23 @@ def desktop(theme, wide=False):
               f'style="transform:translateY({i * 18}px) scaleY({.2 + i * .2:.1f});'
               f'animation-delay:-{i * 0.8:.1f}s"/>')
     p.add("</g>")
+
+    # A city on the skyline, its windows going on and off.
+    towers = ((256, 20, 58), (278, 26, 92), (306, 18, 70), (326, 24, 44),
+              (550, 22, 50), (574, 28, 84), (604, 20, 104), (626, 26, 62), (654, 18, 40))
+    lit = 0
+    for x, w, h in towers:
+        p.add(f'<rect x="{x}" y="{horizon - h}" width="{w}" height="{h}" fill="{c["win"]}" '
+              f'stroke="{c["purple"]}" stroke-width="1.5"/>')
+        if h > 80:
+            p.add(f'<path d="M{x + w / 2} {horizon - h}v-14" stroke="{c["purple"]}" stroke-width="1.5"/>'
+                  f'<circle class="led" cx="{x + w / 2}" cy="{horizon - h - 16}" r="3" fill="{c["red"]}"/>')
+        for wy in range(horizon - h + 8, horizon - 8, 13):
+            for wx in range(x + 5, x + w - 6, 9):
+                lit += 1
+                if lit % 3:
+                    p.add(f'<rect class="twinkle" x="{wx}" y="{wy}" width="4" height="6" '
+                          f'fill="{c["yellow"]}" style="animation-delay:-{(lit * 7 % 40) / 10:.1f}s"/>')
 
     # Wireframe hills on both sides.
     for points, ridges in (
@@ -495,7 +526,19 @@ def desktop(theme, wide=False):
         still = (bottom - horizon) * (i / 6) ** 2
         p.add(f'<path class="grid" d="M20 {horizon}H880" stroke="{c["purple"]}" stroke-width="2" '
               f'style="transform:translateY({still:.0f}px);animation-delay:-{i * 2.2 / 6:.2f}s"/>')
+    for i, (w, name) in enumerate(((190, "yellow"), (150, "yellow"), (170, "orange"), (120, "orange"),
+                                   (136, "red"), (90, "red"), (104, "red"))):
+        p.add(f'<rect class="ripple" x="{450 - w / 2}" y="{horizon + 8 + i * 14}" width="{w}" height="5" '
+              f'rx="2.5" fill="{c[name]}" fill-opacity=".65" style="animation-delay:-{i * 0.45:.2f}s"/>')
+    p.add(f'<path class="halo" d="M20 {horizon}H880" stroke="{c["aqua"]}" stroke-width="12" '
+          f'stroke-opacity=".3"/>')
     p.add(f'<path d="M20 {horizon}H880" stroke="{c["aqua"]}" stroke-width="3"/>')
+    for i, (y, w, secs) in enumerate(((sky + 30, 150, 46), (sky + 62, 96, 34), (sky + 12, 70, 58))):
+        at = (130, 640, 420)[i]
+        p.add(f'<g class="cloud" style="transform:translateX({at}px);animation-duration:{secs}s;'
+              f'animation-delay:-{secs * (at + 200) / 1100:.1f}s" fill="{c["text"]}" fill-opacity=".13">'
+              f'<rect y="{y}" width="{w}" height="10" rx="5"/>'
+              f'<rect x="{w * .25:.0f}" y="{y - 9}" width="{w * .45:.0f}" height="12" rx="6"/></g>')
     p.add(f'</g><rect x="20" y="{sky}" width="860" height="{bottom - sky}" rx="12" fill="none" '
           f'stroke="{c["line"]}" stroke-width="3"/></g>')
 
@@ -565,12 +608,19 @@ def desktop(theme, wide=False):
         "@keyframes wave{50%{opacity:.25}}"
         ".charge{transform-box:fill-box;transform-origin:left;animation:charge 5s ease-in-out infinite}"
         "@keyframes charge{0%{transform:scaleX(.2)}80%,100%{transform:scaleX(1)}}"
+        ".star.late{animation-delay:4.5s}"
+        ".halo{animation:halo 4s ease-in-out infinite}"
+        "@keyframes halo{50%{opacity:.5}}"
+        ".ripple{transform-box:fill-box;transform-origin:center;animation:ripple 3.2s ease-in-out infinite}"
+        "@keyframes ripple{50%{transform:scaleX(.55);opacity:.45}}"
+        ".cloud{animation:cloud 40s linear infinite}"
+        "@keyframes cloud{from{transform:translateX(-200px)}to{transform:translateX(900px)}}"
         ".led{animation:led 2.4s ease-in-out infinite}"
         "@keyframes led{50%{opacity:.3}}"
         ".key{animation:key 1.2s ease-out infinite}"
         "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.pop,.glint,.open,.boot,.beam,.log,.spin{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.boot,.beam,.log,.spin{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
@@ -581,8 +631,8 @@ def desktop(theme, wide=False):
                  f"Projects: still compiling, new work ships here soon. Email: {EMAIL}.")
 
 
-PANELS = {"linux-desktop-13": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-13-tall": desktop}
+PANELS = {"linux-desktop-14": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-14-tall": desktop}
 
 
 def main():
