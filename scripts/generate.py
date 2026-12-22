@@ -9,6 +9,7 @@ All lettering is converted to paths, because GitHub will not load fonts in SVGs.
 """
 
 import io
+import random
 import re
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -180,7 +181,7 @@ def window(p, x, y, w, h, active=False):
 
 
 # Seconds the boot screen takes before the desktop's own animations begin.
-BOOT = 2.7
+BOOT = 4.2
 EMAIL = "devenix@gmail.com"
 PACE = 0.5    # below 1 plays the reveals faster
 
@@ -207,27 +208,84 @@ def prompt(p, x, y, command="", delay=0.0):
 
 
 def boot_screen(p):
-    """A systemd-style boot log that snaps shut like an old tube screen.
+    """Code rain, then a login screen that unlocks and slides away.
 
     It is invisible unless animation runs, so a still image shows the desktop.
     """
-    c = p.c
-    p.add(f'<g class="boot"><rect width="{p.w}" height="{p.h}" fill="{c["desk"]}"/>')
-    units = ("Mounted /home/devnixbyte", "Started whoami.service", "Started fetch.service",
-             "Loaded skills.target", "Started horizon.service", "Started contact.service",
-             "Reached target desktop")
-    p.add(f'<g transform="translate({(p.w - W) // 2} 0)">')
-    for n, unit in enumerate(units):
+    c, mid = p.c, p.w / 2
+    rng = random.Random(7)   # the same rain on every build
+
+    def timed(cls, delay, draw):
         start = len(p.body)
-        y = 320 + n * 50
-        p.text(170, y, "[", REGULAR, 26, c["soft"])
-        p.text(204, y, "OK", BOLD, 26, c["green"])
-        p.text(254, y, "]", REGULAR, 26, c["soft"])
-        p.text(296, y, unit, REGULAR, 26, c["text"])
-        p.body[start:] = [f'<g class="log" style="animation-delay:{0.15 + n * 0.23:.2f}s">',
-                          *p.body[start:], "</g>"]
-    p.add("</g></g>")
-    p.add(f'<rect class="beam" x="0" y="448" width="{p.w}" height="4" fill="{c["text"]}"/>')
+        draw()
+        p.body[start:] = [f'<g class="{cls}" style="animation-delay:{delay:.2f}s">', *p.body[start:], "</g>"]
+
+    p.add(f'<g class="boot"><rect width="{p.w}" height="{p.h}" fill="{c["desk"]}"/>')
+
+    # The rain: a faint far layer behind a bright near one, for depth.
+    length, step = 11, 32
+    drops = 2 if p.w > p.h else 3
+    p.add(f'<radialGradient id="glow"><stop offset="0" stop-color="{c["green"]}" stop-opacity=".7"/>'
+          f'<stop offset="1" stop-color="{c["green"]}" stop-opacity="0"/></radialGradient>')
+    p.add('<g class="rain">')
+    for scale, gap, slow, strength, ends in ((.6, 104, 1.6, .4, False), (1, 52, 1, 1, True)):
+        p.add(f'<g transform="scale({scale})" opacity="{strength}">')
+        width, reach = p.w / scale, p.h / scale + length * step
+        for x in range(14, int(width) - 20, gap):
+            secs = reach / rng.uniform(480, 720) * slow
+            offset = rng.random()
+            for drop in range(drops):
+                late = secs * ((offset + drop / drops) % 1)
+                p.add(f'<g class="fall" style="--to:{p.h / scale:.0f}px;animation-duration:{secs:.2f}s;'
+                      f'animation-delay:-{late:.2f}s">')
+                for i in range(length):
+                    head = ends and i == length - 1
+                    if head:
+                        p.add(f'<circle cx="{x + 8}" cy="{i * step - 9}" r="26" fill="url(#glow)"/>')
+                    p.add(f'<g opacity="{1 if head else (i + 1) / length * .85:.2f}">')
+                    p.text(x, i * step, rng.choice("01ABCDEF{}<>$#/|=+*;:"), BOLD if head else REGULAR, 26,
+                           c["text" if head else "green"])
+                    p.add("</g>")
+                p.add("</g>")
+        p.add("</g>")
+    p.add("</g>")
+
+    # Centred on the wide screen; kept near the top on a phone, where only
+    # the top of the tall picture is in view.
+    p.add(f'<g transform="translate(0 {150 if p.w > p.h else 0})">')
+
+    def card():
+        p.add(f'<rect x="{mid - 250}" y="140" width="500" height="480" rx="28" fill="{c["desk"]}" '
+              f'fill-opacity=".92" stroke="{c["line"]}" stroke-width="3"/>')
+        # The striped sun from the wallpaper, above the name.
+        p.add(f'<circle cx="{mid}" cy="262" r="86" fill="{c["orange"]}"/>'
+              f'<path d="M{mid - 86} 262a86 86 0 0 1 172 0z" fill="{c["yellow"]}"/>')
+        for y, h in ((274, 4), (292, 6), (312, 8), (334, 10)):
+            p.add(f'<rect x="{mid - 90}" y="{y}" width="180" height="{h}" fill="{c["desk"]}"/>')
+    timed("rise", 1.7, card)
+
+    # The name is decoded: each letter flickers, then locks in from the left.
+    name = "devnixbyte"
+    wide = BOLD.width(name[0], 48)
+    for i, letter in enumerate(name):
+        x, lock = mid - BOLD.width(name, 48) / 2 + i * wide, 2.15 + i * 0.09
+        for k in range(int((lock - 1.95) / 0.12)):
+            timed("scr", 1.95 + k * 0.12,
+                  lambda: p.text(x, 428, rng.choice("01ABCDEF<>$#/|=+*"), BOLD, 48, c["green"]))
+        timed("dot", lock, lambda: p.text(x, 428, letter, BOLD, 48, c["text"]))
+
+    def field(colour):
+        p.add(f'<rect x="{mid - 180}" y="466" width="360" height="66" rx="33" fill="{c["win"]}" '
+              f'stroke="{c[colour]}" stroke-width="3"/>')
+
+    timed("rise", 1.8, lambda: field("line"))
+    timed("dot", 3.65, lambda: field("green"))
+    for i in range(9):
+        timed("dot", 2.6 + i * 0.12,
+              lambda: p.add(f'<circle cx="{mid - 112 + i * 28}" cy="499" r="8" fill="{c["text"]}"/>'))
+    timed("dot", 3.75, lambda: p.text(mid, 588, "Welcome", MEDIUM, 30, c["green"], "middle"))
+    p.add("</g>")
+    p.add(f'<rect y="{p.h - 8}" width="{p.w}" height="8" fill="{c["green"]}"/></g>')
 
 
 def desktop(theme, wide=False):
@@ -570,17 +628,24 @@ def desktop(theme, wide=False):
 
     boot_screen(p)
 
+    length_px = 11 * 32   # the height of one rain column
     p.style = (
         ".open{transform-box:fill-box;transform-origin:center;"
         "animation:open .9s cubic-bezier(.16,1,.3,1) both}"
         "@keyframes open{from{opacity:0;transform:translateY(24px) scale(.96)}}"
-        f".boot{{opacity:0;transform-origin:{p.w // 2}px 450px;animation:boot 2.9s cubic-bezier(.65,0,.35,1) both}}"
-        "@keyframes boot{0%,78%{opacity:1;transform:scale(1,1)}"
-        "90%{opacity:1;transform:scale(1,.004)}100%{opacity:0;transform:scale(0,.004)}}"
-        ".beam{opacity:0;animation:beam 2.7s both}"
-        "@keyframes beam{0%,80%{opacity:0}88%,94%{opacity:1}100%{opacity:0}}"
-        ".log{animation:log .35s ease-out both}"
-        "@keyframes log{from{opacity:0}}"
+        ".boot{opacity:0;animation:boot 5.5s both}"
+        "@keyframes boot{0%{opacity:1;transform:translateY(0);animation-timing-function:linear}"
+        "71%{opacity:1;transform:translateY(0);animation-timing-function:cubic-bezier(.6,0,.2,1)}"
+        f"98%{{opacity:1;transform:translateY(-{p.h}px)}}100%{{opacity:0;transform:translateY(-{p.h}px)}}}}"
+        ".rain{animation:rain 3.6s ease-in-out both}"
+        "@keyframes rain{0%{opacity:0}18%,45%{opacity:1}100%{opacity:.16}}"
+        f".fall{{animation:fall 2s linear infinite}}@keyframes fall{{from{{transform:translateY(-{length_px}px)}}"
+        "to{transform:translateY(var(--to))}}"
+        ".scr{opacity:0;animation:scr .24s ease-in-out}@keyframes scr{50%{opacity:.85}}"
+        ".dot{animation:dot .4s ease-out both}"
+        "@keyframes dot{from{opacity:0}}"
+        ".rise{animation:rise 1.5s cubic-bezier(.16,1,.3,1) both}"
+        "@keyframes rise{from{opacity:0;transform:translateY(46px)}}"
         ".in{animation:in .8s cubic-bezier(.16,1,.3,1) both}"
         "@keyframes in{from{opacity:0;transform:translateX(-10px)}}"
         ".type{transform:translateX(var(--w));animation:type .5s both}"
@@ -620,7 +685,7 @@ def desktop(theme, wide=False):
         ".key{animation:key 1.2s ease-out infinite}"
         "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.boot,.beam,.log,.spin{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
@@ -631,8 +696,8 @@ def desktop(theme, wide=False):
                  f"Projects: still compiling, new work ships here soon. Email: {EMAIL}.")
 
 
-PANELS = {"linux-desktop-14": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-14-tall": desktop}
+PANELS = {"linux-desktop-15": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-15-tall": desktop}
 
 
 def main():
