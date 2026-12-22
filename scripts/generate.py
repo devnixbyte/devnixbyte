@@ -317,7 +317,7 @@ def desktop(theme):
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"desktop": desktop}
+PANELS = {"linux-desktop": desktop}
 
 
 def main():
