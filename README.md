@@ -4,7 +4,7 @@
 </picture>
 
 <!-- resume:start -->
-<p><a href="https://github.com/devnixbyte/devnixbyte/blob/main/resume-soon.pdf"><picture><source media="(max-width: 700px)" srcset="assets/resume-644be94f-tall-dark.svg"><img src="assets/resume-644be94f-dark.svg" width="50%" alt="Resume: temporary PDF."></picture></a><a href="https://github.com/devnixbyte?tab=repositories"><picture><source media="(max-width: 700px)" srcset="assets/portfolio-644be94f-tall-dark.svg"><img src="assets/portfolio-644be94f-dark.svg" width="50%" alt="Portfolio: repos for now."></picture></a></p>
+<p><a href="https://github.com/devnixbyte/devnixbyte/blob/main/resume-soon.pdf"><picture><source media="(max-width: 700px)" srcset="assets/resume-bb123f1d-tall-dark.svg"><img src="assets/resume-bb123f1d-dark.svg" width="50%" alt="Resume: coming soon."></picture></a><a href="https://github.com/devnixbyte?tab=repositories"><picture><source media="(max-width: 700px)" srcset="assets/portfolio-bb123f1d-tall-dark.svg"><img src="assets/portfolio-bb123f1d-dark.svg" width="50%" alt="Portfolio: coming soon."></picture></a></p>
 <!-- resume:end -->
 
 <picture>

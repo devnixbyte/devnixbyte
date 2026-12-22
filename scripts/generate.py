@@ -1034,10 +1034,10 @@ def link_cards():
     """The two windows under the desktop: where each leads and what it says."""
     real = (ROOT / RESUME).exists()
     return (("resume", "open resume.pdf", "resume", FILES + (RESUME if real else STAND_IN),
-             "open PDF" if real else "temporary PDF", "page"),
+             "open PDF" if real else "coming soon", "page"),
             ("portfolio", "open portfolio", "portfolio",
              PORTFOLIO or "https://github.com/devnixbyte?tab=repositories",
-             "visit site" if PORTFOLIO else "repos for now", "globe"))
+             "visit site" if PORTFOLIO else "coming soon", "globe"))
 
 
 def card_label(title, url, action):
