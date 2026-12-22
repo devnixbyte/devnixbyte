@@ -20,7 +20,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 1700
+W, H = 900, 1740
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -117,6 +117,19 @@ class Panel:
                 f'<g clip-path="url(#screen)">{"".join(self.body)}</g></svg>\n')
 
 
+GLYPHS = {
+    "cap": "M1 9L12 4L23 9L12 14ZM6 12V18Q12 22 18 18V12M23 9V16",
+    "calendar": "M3 5H21V21H3ZM3 10H21M8 2V7M16 2V7",
+    "flag": "M5 22V3M5 4H19L15 9L19 14H5",
+    "pin": "M12 22C5 14 5 11 5 9a7 7 0 0 1 14 0c0 2 0 5-7 13ZM12 7v4M10 9h4",
+    "disc": "M12 2a10 10 0 1 0 .1 0ZM12 9a3 3 0 1 0 .1 0Z",
+    "tiles": "M3 4H11V20H3ZM15 4H21V10H15ZM15 14H21V20H15Z",
+    "screen": "M2 4H22V17H2ZM8 21H16M12 17V21",
+    "shell": "M4 6L11 12L4 18M13 19H21",
+    "terminal": "M2 4H22V20H2ZM6 9L9 12L6 15M12 15H17",
+}
+
+
 def window(p, x, y, w, h, active=False):
     c = p.c
     p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{c["win"]}" '
@@ -171,7 +184,7 @@ def desktop(theme):
                                   MEDIUM, 30, c["text"]))
 
     # Window 2: fetch.
-    window(p, 20, 352, 860, 568, active=True)
+    window(p, 20, 352, 860, 608, active=True)
     prompt(p, 52, 404, "fetch", 1.6)
 
     def logo():
@@ -199,34 +212,73 @@ def desktop(theme):
         p.add(f'<path d="M34 712H314L298 732Q294 736 286 736H62Q54 736 50 732Z" '
               f'fill="{c["line"]}"/>')
         box(146, 712, 56, 7, c["desk"], 3)
-    p.add('<g transform="translate(0 -10)">')
+    p.add('<g transform="translate(4 100) scale(.88)">')
     appear(p, 2.1, logo)
     p.add("</g>")
 
-    me = (("course", "CSE (Data Science)"), ("year", "Final year"),
-          ("graduates", "mid-2027"), ("city", "Delhi, India"))
-    machine = (("os", "CachyOS (Arch-based)"), ("wm", "niri"), ("display", "Wayland"),
-               ("shell", "zsh"), ("terminal", "Ghostty"),
-               )
-    rows = [(460 + i * 40, r) for i, r in enumerate(me)]
-    rows += [(644 + i * 40, r) for i, r in enumerate(machine)]
-    for n, (y, (key, value)) in enumerate(rows):
-        def row():
-            p.text(324, y, key, BOLD, 26, c["key"])
-            p.text(500, y, value, REGULAR, 26, c["text"])
-        appear(p, 2.2 + n * 0.11, row)
-    appear(p, 2.2, lambda: p.add(f'<path d="M324 604H824" stroke="{c["line"]}" stroke-width="2"/>'))
+    # Two groups, about me and the system, each hung on a tree line.
+    groups = (
+        ("about", "aqua", 452, (("cap", "course", "CSE (Data Science)"),
+                                ("calendar", "year", "Final year"),
+                                ("flag", "graduates", "mid-2027"),
+                                ("pin", "city", "Delhi, India"))),
+        ("system", "green", 660, (("disc", "os", "NixOS, Arch Linux"),
+                                  ("tiles", "wm", "niri"),
+                                  ("screen", "display", "Wayland"),
+                                  ("shell", "shell", "zsh"),
+                                  ("terminal", "terminal", "Ghostty"))),
+    )
+    delay = 2.2
+    p.add('<g transform="translate(-40 0)">')
+    for title, colour, top, rows in groups:
+        def head():
+            w = BOLD.width(title, 26) + 36
+            p.add(f'<rect x="322" y="{top - 28}" width="{w:.0f}" height="38" rx="19" '
+                  f'fill="{c[colour]}"/>')
+            p.text(340, top, title, BOLD, 26, c["on"])
+        appear(p, delay, head)
+        for n, (glyph, key, value) in enumerate(rows):
+            y = top + 46 + n * 36
+            last = n == len(rows) - 1
+
+            def row():
+                stem = y - 9 if last else y + 27
+                p.add(f'<path d="M338 {y - 36 if n else top + 10}V{stem}M338 {y - 9}H358" '
+                      f'fill="none" stroke="{c["line"]}" stroke-width="3" stroke-linecap="round"/>')
+                p.add(f'<path transform="translate(368 {y - 21})" d="{GLYPHS[glyph]}" fill="none" '
+                      f'stroke="{c[colour]}" stroke-width="2.2" stroke-linecap="round" '
+                      f'stroke-linejoin="round"/>')
+                p.text(404, y, key, BOLD, 26, c[colour])
+                if key != "os":
+                    logo = {"wm": "niri", "display": "wayland", "shell": "zsh",
+                            "terminal": "ghostty"}.get(key)
+                    if logo:
+                        p.icon(logo, 564, y - 21, 24, c["aqua"])
+                    p.text(598 if logo else 564, y, value, REGULAR, 26, c["text"])
+                    return
+                # Each distro gets its logo, with a divider between them.
+                p.icon("nixos", 564, y - 21, 24, c["blue"])
+                p.text(598, y, "NixOS", REGULAR, 26, c["text"])
+                p.add(f'<path d="M691 {y - 21}v26" stroke="{c["soft"]}" stroke-width="2"/>')
+                p.icon("archlinux", 705, y - 21, 24, c["aqua"])
+                p.text(739, y, "Arch Linux", REGULAR, 26, c["text"])
+            delay += 0.11
+            appear(p, delay, row)
+        delay += 0.11
 
     for i, name in enumerate(("red", "orange", "yellow", "green", "aqua", "blue", "purple")):
         appear(p, 3.5 + i * 0.07, lambda: p.add(
-            f'<rect x="{500 + i * 44}" y="828" width="36" height="22" rx="4" fill="{c[name]}"/>'))
+            f'<rect x="{564 + i * 40}" y="882" width="30" height="22" rx="6" fill="{c[name]}"/>'))
+
+    p.add("</g>")
 
     def cursor():
-        prompt(p, 52, 888)
-        p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="866" width="15" '
+        prompt(p, 52, 928)
+        p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="906" width="15" '
               f'height="28" fill="{c["text"]}"/>')
     appear(p, 4.1, cursor)
 
+    p.add('<g transform="translate(0 40)">')
     # Window 3: skills. An empty key continues the row above.
     window(p, 20, 936, 860, 468)
     prompt(p, 52, 988, "skills", 4.3)
@@ -313,6 +365,8 @@ def desktop(theme):
     p.add(f'</g><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12" fill="none" '
           f'stroke="{c["line"]}" stroke-width="3"/></g>')
 
+    p.add("</g>")
+
     p.style = (
         ".in{animation:in .45s ease-out both}"
         "@keyframes in{from{opacity:0;transform:translateX(-10px)}}"
@@ -339,14 +393,14 @@ def desktop(theme):
         "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code,.pop,.glint{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
-                 "India. OS: CachyOS (Arch-based). Window manager: niri, on Wayland. Shell: zsh. "
+                 "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
                  "Terminal: Ghostty. Skills. "
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
                  "React, MySQL, Vercel. Systems: Linux, Arch, Windows, macOS, BSD, systemd, pacman. Editors: Vim, "
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-4": desktop}
+PANELS = {"linux-desktop-5": desktop}
 
 
 def main():
