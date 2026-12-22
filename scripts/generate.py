@@ -359,10 +359,12 @@ KEY = 0.085   # seconds per typed character
 
 
 def type_in_turn(parts, start):
-    """Run the windows one after another: type the command, then print the output.
+    """Run the windows one after another: open, type the command, print the output.
 
-    Every window with a command is retimed, in page order.
+    Every window with a command is retimed, in page order. Returns the parts and
+    when each of those windows should open.
     """
+    opens = {}
     delay = re.compile(r"animation-delay:([\d.]+)s")
     cover = re.compile(r'<rect class="type" ([^>]*?)style="--w:(\d+)px;animation-delay:[\d.]+s;'
                        r'animation-timing-function:steps\((\d+)\)"/>')
@@ -374,6 +376,8 @@ def type_in_turn(parts, start):
         markup = "\x00".join(parts[index])
         command = cover.search(markup)
         box, width, letters = command.group(1), command.group(2), int(command.group(3))
+        opens[index] = at
+        lit, at = at, at + 0.5          # let the window open before typing
         took = letters * KEY
         output = at + took + 0.2
         # The reveals keep their order, squeezed into at most this long.
@@ -400,11 +404,11 @@ def type_in_turn(parts, start):
                  f'animation-timing-function:steps({letters}),linear"/>')
         markup = markup.replace(command.group(0), typed)
         # This window is highlighted until the next one starts.
-        until = output + length + 0.45
+        until = output + length + 0.25
         box_of = frame.search(markup)
         markup = (markup[:box_of.end()]
                   + f'<rect class="focus" {box_of.group(1)} fill="none" stroke="{FOCUS}" stroke-width="3" '
-                    f'style="animation-delay:{at:.2f}s;animation-duration:{until - at:.2f}s"/>'
+                    f'style="animation-delay:{lit:.2f}s;animation-duration:{until - lit:.2f}s"/>'
                   + markup[box_of.end():])
         parts[index] = markup.split("\x00")
         at = until
@@ -416,7 +420,7 @@ def type_in_turn(parts, start):
                 f'style="animation-delay:{at:.2f}s;animation-fill-mode:forwards"/>'
               + markup[box_of.end():])
     parts[typing[1]] = markup.split("\x00")
-    return parts
+    return parts, opens
 
 
 def desktop(theme, wide=False):
@@ -757,10 +761,13 @@ def desktop(theme, wide=False):
     parts += extra
     global CARET, FOCUS
     CARET, FOCUS = c["text"], c["green"]
-    parts = type_in_turn(parts, BOOT + 1.1)
+    parts, opens = type_in_turn(parts, BOOT + 0.7)
     opened = []
     for n, part in enumerate(parts):
-        opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.08:.2f}s">',
+        # The bar comes with the desktop. A window with no command (the
+        # wallpaper) opens along with the next one that has one.
+        when = BOOT - 0.35 if n == 0 else opens.get(n) or min(w for i, w in opens.items() if i > n)
+        opened += [f'<g class="open" style="animation-delay:{when:.2f}s">',
                    *part, "</g>"]
     p.body[cuts[0]:] = ['<g class="stage">', *opened, "</g>"]
 
