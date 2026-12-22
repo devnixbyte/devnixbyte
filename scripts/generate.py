@@ -399,17 +399,23 @@ def type_in_turn(parts, start):
                  f'animation-duration:{took:.2f}s,{took + 0.2:.2f}s;'
                  f'animation-timing-function:steps({letters}),linear"/>')
         markup = markup.replace(command.group(0), typed)
-        # This window is highlighted until the next one starts; the last keeps it.
+        # This window is highlighted until the next one starts.
         until = output + length + 0.45
-        hold = "forwards" if index == typing[-1] else "none"
         box_of = frame.search(markup)
         markup = (markup[:box_of.end()]
                   + f'<rect class="focus" {box_of.group(1)} fill="none" stroke="{FOCUS}" stroke-width="3" '
-                    f'style="animation-delay:{at:.2f}s;animation-duration:{until - at:.2f}s;'
-                    f'animation-fill-mode:{hold}"/>'
+                    f'style="animation-delay:{at:.2f}s;animation-duration:{until - at:.2f}s"/>'
                   + markup[box_of.end():])
         parts[index] = markup.split("\x00")
         at = until
+    # When everything has been typed, the highlight goes back to fetch and stays.
+    markup = "\x00".join(parts[typing[1]])
+    box_of = frame.search(markup)
+    markup = (markup[:box_of.end()]
+              + f'<rect class="focus home" {box_of.group(1)} fill="none" stroke="{FOCUS}" stroke-width="3" '
+                f'style="animation-delay:{at:.2f}s;animation-fill-mode:forwards"/>'
+              + markup[box_of.end():])
+    parts[typing[1]] = markup.split("\x00")
     return parts
 
 
@@ -821,7 +827,7 @@ def desktop(theme, wide=False):
         ".key{animation:key 1.2s ease-out infinite}"
         "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.caret,.gone,.focus,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.stage,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
+        "{.home{opacity:1}.in,.type,.caret,.gone,.focus,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.stage,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
