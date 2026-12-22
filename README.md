@@ -3,6 +3,11 @@
   <img src="assets/linux-desktop-0d84a01a-dark.svg" width="100%" alt="A Linux desktop. Devender Singh. Into DevOps, Linux, AI engineering and open source. Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. Terminal: Ghostty. Skills. Languages: Python, C++, JavaScript, Bash, Lua, Nix. Web: HTML, CSS, React, Node.js. Database: MySQL. DevOps: Docker, AWS, Vercel. Systems: Linux, Arch Linux, NixOS, BSD, macOS, Windows, systemd, pacman. Editors: Vim, Neovim, VS Code, Helix, Zed. Tools: Git, GitHub, GitHub Actions. Projects: mcu-explorer, A map of how every Marvel film and series connects. More in the pipeline. Email: devenix7@gmail.com. LinkedIn: https://www.linkedin.com/in/devnix/">
 </picture>
 
+<picture>
+  <source media="(max-width: 700px)" srcset="assets/calendar-f14f45b4-tall-dark.svg">
+  <img src="assets/calendar-f14f45b4-dark.svg" width="100%" alt="Contribution calendar for 2026: 41 contributions on 2 days.">
+</picture>
+
 <p align="center">
   <a href="mailto:devenix7@gmail.com">Email</a>
   &nbsp;&nbsp;

@@ -1,10 +1,12 @@
-# Redraws the profile when the project list changes. It never runs on a schedule.
-name: Update projects
+# Redraws the profile when the project list changes, and once a day for the calendar.
+name: Update profile
 
 on:
   push:
     branches: [main]
     paths: [projects.json]
+  schedule:
+    - cron: "30 18 * * *"   # midnight in India
   workflow_dispatch:
 
 permissions:
@@ -22,15 +24,18 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install fonttools==4.69.1 uharfbuzz==0.57.0 
+      - run: python scripts/contributions.py
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python scripts/generate.py
       - name: Commit the new picture
         env:
-          GIT_AUTHOR_NAME: Devender Singh
-          GIT_AUTHOR_EMAIL: 137497365+devnixbyte@users.noreply.github.com
-          GIT_COMMITTER_NAME: Devender Singh
-          GIT_COMMITTER_EMAIL: 137497365+devnixbyte@users.noreply.github.com
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          git add -A assets README.md
+          git add -A assets README.md contributions.json
           git diff --cached --quiet && exit 0
-          git commit -m "Redraw the profile with the latest projects"
+          git commit -m "Redraw the profile"
           git push

@@ -420,6 +420,8 @@ def type_in_turn(parts, start):
                 f'style="animation-delay:{at:.2f}s;animation-fill-mode:forwards"/>'
               + markup[box_of.end():])
     parts[typing[1]] = markup.split("\x00")
+    global DONE
+    DONE = at
     return parts, opens
 
 
@@ -845,13 +847,119 @@ def desktop(theme, wide=False):
                  f"{projects_label()} Email: {EMAIL}. LinkedIn: {LINKEDIN}")
 
 
-def update_readme(tag):
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def load_contributions():
+    """This year's calendar, as scripts/contributions.py saved it."""
+    data = json.loads((ROOT / "contributions.json").read_text())
+    days = [day for week in data["weeks"] for day in week]
+    return data, [day for day in days if day[2]]
+
+
+def calendar_label():
+    data, active = load_contributions()
+    return (f"Contribution calendar for {data['today'][:4]}: {data['total']} contributions "
+            f"on {len(active)} days.")
+
+
+def calendar(theme, wide, start):
+    """One square per day, in a terminal window that opens once the desktop is done.
+
+    The phone layout stacks the two halves of the year.
+    """
+    data, active = load_contributions()
+    weeks, today, year = data["weeks"], data["today"], data["today"][:4]
+    halves = [weeks] if wide else [weeks[:27], weeks[27:]]
+    width, height = (WIDE_W, 440) if wide else (W, 832)
+    p = Panel(width, height, theme)
+    c = p.c
+    window(p, 20, 20, width - 40, height - 40)
+    command = f"git log --year {year}"
+    cx = 52 + MEDIUM.width("~ $ ", 26)
+    p.text(52, 72, "~ $", MEDIUM, 26, c["key"])
+    p.text(cx, 72, command, REGULAR, 26, c["soft"])
+    took, cover = len(command) * KEY, REGULAR.width(command, 26) + 6
+    began = start + 0.5
+    shown = began + took + 0.2
+    p.add(f'<g class="gone" style="animation-delay:{began + took + 0.1:.2f}s">'
+          f'<rect class="type" x="{cx - 2:.0f}" y="45" width="{cover:.0f}" height="36" fill="{c["win"]}" '
+          f'style="--w:{cover:.0f}px;animation-delay:{began:.2f}s;animation-duration:{took:.2f}s;'
+          f'animation-timing-function:steps({len(command)})"/></g>')
+
+    def reveal(delay, draw):
+        first = len(p.body)
+        draw()
+        p.body[first:] = [f'<g class="in" style="animation-delay:{shown + delay:.2f}s">', *p.body[first:], "</g>"]
+
+    def cell(x, y, count, future=False):
+        box = f'<rect x="{x}" y="{y}" width="23" height="23" rx="5" '
+        if future:
+            return box + f'fill="none" stroke="{c["line"]}" stroke-width="2" opacity=".6"/>'
+        if not count:
+            return box + f'fill="{c["desk"]}"/>'
+        alpha = .35 if count < 4 else .55 if count < 10 else .78 if count < 20 else 1
+        return box + f'fill="{c["green"]}" fill-opacity="{alpha}"/>'
+
+    total = f"{data['total']} contributions in {year}"
+    reveal(0, lambda: p.text(width - 52 if wide else 52, 72 if wide else 122, total, BOLD, 26, c["text"],
+                             "end" if wide else "start"))
+
+    step, x0 = 27, 104
+    column = 0
+    for n, half in enumerate(halves):
+        top = (130 if wide else 186) + n * 260
+
+        def labels():
+            for row, name in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
+                p.text(52, top + row * step + 21, name, REGULAR, 26, c["soft"])
+            seen = None
+            for i, week in enumerate(half):
+                month = int(week[-1][0][5:7])
+                if month != seen:
+                    seen = month
+                    p.text(x0 + i * step, top - 14, MONTHS[month - 1], REGULAR, 26, c["soft"])
+        reveal(0, labels)
+        for i, week in enumerate(half):
+            reveal(column * 0.025, lambda: p.add("".join(
+                cell(x0 + i * step, top + weekday * step, count, date > today)
+                for date, weekday, count in week)))
+            column += 1
+
+    def foot():
+        y = 380 if wide else 728
+        p.text(52, y, f"{len(active)} active days", MEDIUM, 26, c["aqua"])
+        if active:
+            date, _, count = max(active, key=lambda day: day[2])
+            p.text(330, y, f"best day: {count} on {int(date[8:])} {MONTHS[int(date[5:7]) - 1]}",
+                   MEDIUM, 26, c["yellow"])
+        key_y = y if wide else y + 48
+        p.text(width - 52, key_y, "more", REGULAR, 26, c["soft"], "end")
+        for k, count in enumerate((0, 1, 4, 10, 20)):
+            p.add(cell(width - 270 + k * 27, key_y - 19, count))
+        p.text(width - 282, key_y, "less", REGULAR, 26, c["soft"], "end")
+    reveal(1.4, foot)
+
+    p.body[1:] = [f'<g class="open" style="animation-delay:{start:.2f}s">', *p.body[1:], "</g>"]
+    p.style = (
+        ".open{transform-box:fill-box;transform-origin:center;animation:open .9s cubic-bezier(.16,1,.3,1) both}"
+        "@keyframes open{from{opacity:0;transform:translateY(24px) scale(.96)}}"
+        ".in{animation:in .6s ease-out both}@keyframes in{from{opacity:0;transform:translateY(8px)}}"
+        ".type{transform:translateX(var(--w));animation:type .5s both}@keyframes type{from{transform:translateX(0)}}"
+        ".gone{animation:gone .01s forwards}@keyframes gone{to{visibility:hidden}}"
+        "@media (prefers-reduced-motion:reduce){.open,.in,.type,.gone{animation:none}}")
+    return p.svg(calendar_label())
+
+
+def update_readme(tag, calendar_tag):
     """Point the README at the new images and relist the projects under them."""
     path = ROOT / "README.md"
     text = path.read_text()
     text = re.sub(r"linux-desktop-[0-9a-f]+(?=(-tall)?-(dark|light)\.svg)", f"linux-desktop-{tag}", text)
     label = escape(projects_label(), {'"': "&quot;"})
     text = re.sub(r"Projects: .*?(?= Email: )", lambda _: label, text)
+    text = re.sub(r"calendar-[0-9a-f]+(?=(-tall)?-(dark|light)\.svg)", f"calendar-{calendar_tag}", text)
+    text = re.sub(r'Contribution calendar for [^"]*', lambda _: escape(calendar_label()), text)
     links = []
     for entry in load_projects():
         line = (f'  <a href="{escape(entry["link"], {chr(34): "&quot;"})}"><b>{escape(entry["name"])}</b></a>: '
@@ -878,7 +986,14 @@ def main():
         old.unlink()
     for (suffix, theme), svg in images.items():
         (out / f"linux-desktop-{tag}{suffix}-{theme}.svg").write_text(svg)
-    update_readme(tag)
+    cards = {(suffix, theme): calendar(theme, not suffix, DONE)
+             for suffix in ("", "-tall") for theme in THEMES}
+    calendar_tag = hashlib.sha256("".join(cards.values()).encode()).hexdigest()[:8]
+    for old in out.glob("calendar-*.svg"):
+        old.unlink()
+    for (suffix, theme), svg in cards.items():
+        (out / f"calendar-{calendar_tag}{suffix}-{theme}.svg").write_text(svg)
+    update_readme(tag, calendar_tag)
 
 
 if __name__ == "__main__":
