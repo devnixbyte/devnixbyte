@@ -862,7 +862,7 @@ def calendar_label():
 
 
 def calendar(theme, wide, start):
-    """One square per day, in a terminal window that opens as the boot screen lifts.
+    """One square per day, in a terminal window that opens as the page loads.
 
     The phone layout stacks the two halves of the year.
     """
@@ -1059,14 +1059,14 @@ def main():
         old.unlink()
     for (suffix, theme), svg in images.items():
         (out / f"linux-desktop-{tag}{suffix}-{theme}.svg").write_text(svg)
-    cards = {(suffix, theme): calendar(theme, not suffix, BOOT - 0.35)
+    cards = {(suffix, theme): calendar(theme, not suffix, 0)
              for suffix in ("", "-tall") for theme in THEMES}
     calendar_tag = hashlib.sha256("".join(cards.values()).encode()).hexdigest()[:8]
     for old in out.glob("calendar-*.svg"):
         old.unlink()
     for (suffix, theme), svg in cards.items():
         (out / f"calendar-{calendar_tag}{suffix}-{theme}.svg").write_text(svg)
-    panels = {(suffix, theme): stats(theme, not suffix, BOOT - 0.2)
+    panels = {(suffix, theme): stats(theme, not suffix, 0)
               for suffix in ("", "-tall") for theme in THEMES}
     stats_tag = hashlib.sha256("".join(panels.values()).encode()).hexdigest()[:8]
     for old in out.glob("stats-*.svg"):
