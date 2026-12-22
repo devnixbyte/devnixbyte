@@ -4,13 +4,13 @@
 </picture>
 
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/calendar-f015df27-tall-dark.svg">
-  <img src="assets/calendar-f015df27-dark.svg" width="100%" alt="Contribution calendar for 2026: 141 contributions on 27 days.">
+  <source media="(max-width: 700px)" srcset="assets/calendar-26e5d9f9-tall-dark.svg">
+  <img src="assets/calendar-26e5d9f9-dark.svg" width="100%" alt="Contribution calendar for 2026: 142 contributions on 29 days.">
 </picture>
 
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/stats-370975d5-tall-dark.svg">
-  <img src="assets/stats-370975d5-dark.svg" width="100%" alt="GitHub stats: 41 commits this year, 2 public repos, 9 followers. Languages: TypeScript 87%, JavaScript 7%, Python 4%, CSS 2%, HTML 1%.">
+  <source media="(max-width: 700px)" srcset="assets/stats-a719ac35-tall-dark.svg">
+  <img src="assets/stats-a719ac35-dark.svg" width="100%" alt="GitHub stats: 42 commits this year, 2 public repos, 9 followers. Languages: TypeScript 87%, JavaScript 7%, Python 4%, CSS 2%, HTML 1%.">
 </picture>
 
 <p align="center">
