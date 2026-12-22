@@ -1022,7 +1022,75 @@ def finish(p, start, label):
     return p.svg(label)
 
 
-def update_readme(tag, calendar_tag, stats_tag):
+RESUME = "resume.pdf"   # put the file in the repo root and its window links to it
+PORTFOLIO = ""          # the portfolio site's https:// address, once it is live
+
+
+def link_cards():
+    """The two windows under the desktop. A url of "" means not there yet."""
+    resume = (f"https://github.com/devnixbyte/devnixbyte/blob/main/{RESUME}"
+              if (ROOT / RESUME).exists() else "")
+    return (("resume", "open resume.pdf", "resume", resume, "open PDF", "page"),
+            ("portfolio", "open portfolio", "portfolio", PORTFOLIO, "visit site", "globe"))
+
+
+def card_label(title, url, action):
+    return f"{title.capitalize()}: {action if url else 'coming soon'}."
+
+
+def link_card(theme, wide, entry, start):
+    """Half a row: a window that says what it opens, or that it is coming."""
+    name, command, title, url, action, shape = entry
+    width, height = (WIDE_W // 2, 252) if wide else (W // 2, 252)
+    p, reveal = terminal(width, height, theme, command, start)
+    c = p.c
+    colour = c["green" if shape == "page" else "aqua"]
+    def shade(d):
+        """A softly filled shape with an outline, in the card's colour."""
+        p.add(f'<path d="{d}" fill="{colour}" fill-opacity=".16" stroke="{colour}" stroke-width="4" '
+              'stroke-linejoin="round" stroke-linecap="round"/>')
+
+    def line(d):
+        p.add(f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="4" '
+              'stroke-linejoin="round" stroke-linecap="round"/>')
+
+    def page():
+        """A resume sheet: folded corner, photo and lines of text."""
+        shade("M76 114h40l18 18v52q0 6 -6 6h-52q-6 0 -6 -6v-64q0 -6 6 -6z")
+        line("M116 114v12q0 6 6 6h12")
+        shade("M94 134a7 7 0 1 0 -14 0a7 7 0 1 0 14 0M77 156q10 -18 20 0z")
+        line("M104 146h18M80 168h42M80 179h28")
+
+    def browser():
+        """A small browser window showing a page."""
+        shade("M74 118h62q8 0 8 8v54q0 8 -8 8h-62q-8 0 -8 -8v-54q0 -8 8 -8z")
+        line("M66 136h78M78 127h.1M89 127h.1M100 127h.1")
+        shade("M78 147h54v14h-54zM78 170h22v8h-22z")
+        line("M112 174h20")
+
+    def body():
+        p.add(f'<rect x="44" y="96" width="{width - 88}" height="112" rx="12" fill="{c["desk"]}" '
+              f'stroke="{colour}" stroke-opacity=".5" stroke-width="2"/>')
+        page() if shape == "page" else browser()
+        p.text(158, 146, title, BOLD, 34, colour)
+        p.text(158, 188, action if url else "coming soon", REGULAR, 28, c["text"])
+    reveal(0, body)
+    return finish(p, start, card_label(title, url, action))
+
+
+def update_links(text, tag):
+    """Rewrite the row between the resume markers. No spaces between the two halves."""
+    row = ""
+    for name, _, title, url, action, _ in link_cards():
+        half = (f'<picture><source media="(max-width: 700px)" srcset="assets/{name}-{tag}-tall-dark.svg">'
+                f'<img src="assets/{name}-{tag}-dark.svg" width="50%" alt="{card_label(title, url, action)}">'
+                "</picture>")
+        row += f'<a href="{escape(url, {chr(34): "&quot;"})}">{half}</a>' if url else half
+    block = f"<!-- resume:start -->\n<p>{row}</p>\n<!-- resume:end -->"
+    return re.sub(r"<!-- resume:start -->.*?<!-- resume:end -->", lambda _: block, text, flags=re.S)
+
+
+def update_readme(tag, calendar_tag, stats_tag, links_tag):
     """Point the README at the new images and relist the projects under them."""
     path = ROOT / "README.md"
     text = path.read_text()
@@ -1046,6 +1114,7 @@ def update_readme(tag, calendar_tag, stats_tag):
                           flags=re.S)
     if not found:
         text = text.rstrip() + "\n\n" + block + "\n"
+    text = update_links(text, links_tag)
     path.write_text(text)
 
 
@@ -1073,7 +1142,15 @@ def main():
         old.unlink()
     for (suffix, theme), svg in panels.items():
         (out / f"stats-{stats_tag}{suffix}-{theme}.svg").write_text(svg)
-    update_readme(tag, calendar_tag, stats_tag)
+    cards = {(entry[0], suffix, theme): link_card(theme, not suffix, entry, 0)
+             for entry in link_cards() for suffix in ("", "-tall") for theme in THEMES}
+    links_tag = hashlib.sha256("".join(cards.values()).encode()).hexdigest()[:8]
+    for entry in link_cards():
+        for old in out.glob(f"{entry[0]}-*.svg"):
+            old.unlink()
+    for (name, suffix, theme), svg in cards.items():
+        (out / f"{name}-{links_tag}{suffix}-{theme}.svg").write_text(svg)
+    update_readme(tag, calendar_tag, stats_tag, links_tag)
 
 
 if __name__ == "__main__":
