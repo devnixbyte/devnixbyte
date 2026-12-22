@@ -245,18 +245,51 @@ def desktop(theme, wide=False):
     p.text(64, 59, "1", BOLD, 26, c["on"], "middle")
     for i in range(1, 5):
         p.text(84 + i * 42, 59, str(i + 1), MEDIUM, 26, c["soft"], "middle")
-    p.text(p.w / 2, 59, "devnixbyte", BOLD, 26, c["text"], "middle")
-    w = REGULAR.width("Delhi, India", 26) + 44
-    capsule(p.w - 28 - w, 28, w, 44, c["desk"])
-    p.text(p.w - 28 - w / 2, 59, "Delhi, India", REGULAR, 26, c["text"], "middle")
+    p.text(p.w / 2 + 18, 59, "devnixbyte", BOLD, 26, c["text"], "middle")
+    p.icon("nixos", p.w / 2 + 18 - BOLD.width("devnixbyte", 26) / 2 - 38, 36, 28, c["blue"])
+    # Status tray: wifi, volume and battery.
+    x = p.w - 28 - 164
+    capsule(x, 28, 164, 44, c["desk"])
+    stroke = f'fill="none" stroke="{c["text"]}" stroke-width="3.5" stroke-linecap="round"'
+
+    def wave(d, delay):
+        p.add(f'<path class="wave" style="animation-delay:{delay}s" d="{d}" {stroke}/>')
+
+    p.add(f'<circle cx="{x + 37}" cy="60" r="3.5" fill="{c["text"]}"/>')
+    wave(f"M{x + 28} 53q9 -8 18 0", 0.3)
+    wave(f"M{x + 22} 46q15 -13 30 0", 0.6)
+    p.add(f'<path d="M{x + 66} 45h6l9 -8v26l-9 -8h-6z" fill="{c["text"]}"/>')
+    wave(f"M{x + 88} 43q7 7 0 14", 1.5)
+    wave(f"M{x + 95} 39q12 11 0 22", 1.8)
+    p.add(f'<rect x="{x + 116}" y="40" width="30" height="20" rx="5" {stroke}/>'
+          f'<rect x="{x + 149}" y="46" width="4" height="8" rx="1.5" fill="{c["text"]}"/>'
+          f'<rect class="charge" x="{x + 121}" y="45" width="20" height="10" rx="2" fill="{c["green"]}"/>')
 
     cuts.append(len(p.body))
     # Window 1: who.
     window(p, 20, 96, left, 240)
     prompt(p, 52, 148, "whoami", 0.3)
-    appear(p, 0.9, lambda: p.text(51, 230, "Devender Singh", BOLD, 48, c["text"]))
-    appear(p, 1.2, lambda: p.text(52, 296, "Into DevOps, Linux and AI engineering",
-                                  MEDIUM, 26 if wide else 30, c["text"]))
+    if wide:   # a striped retro sun behind the computer, like the one on the horizon
+        def sun():
+            p.add(f'<circle cx="584" cy="176" r="66" fill="{c["orange"]}"/>')
+            for y, h in ((176, 3), (190, 4), (205, 6), (222, 8)):
+                p.add(f'<rect x="512" y="{y}" width="144" height="{h}" fill="{c["win"]}"/>')
+        appear(p, 0.9, sun)
+
+    def name():
+        p.text(51, 204, "Devender Singh", BOLD, 50, c["text"])
+        x = 51 + BOLD.width("Devender Singh", 50) + 10
+        p.add(f'<rect class="blink" x="{x:.0f}" y="164" width="14" height="42" rx="2" fill="{c["green"]}"/>')
+    appear(p, 0.9, name)
+
+    # "Into", then one chip for each interest, on two rows.
+    appear(p, 1.2, lambda: p.text(52, 255, "Into", MEDIUM, 26, c["soft"]))
+    for i, (x, y, interest, colour) in enumerate((
+            (128, 224, "DevOps", "green"), (260, 224, "Linux", "aqua"),
+            (128, 274, "AI engineering", "yellow"), (384, 274, "Open source", "orange"))):
+        w = MEDIUM.width(interest, 26) + 28
+        card(p, x, y, w, 42, colour, 1.4 + i * 0.2,
+             lambda: p.text(x + 14, y + 30, interest, MEDIUM, 26, c[colour]))
 
     cuts.append(len(p.body))
     # Window 2: fetch.
@@ -264,39 +297,44 @@ def desktop(theme, wide=False):
     prompt(p, 52, 404, "fetch", 1.6)
 
     def logo():
-        """A laptop running a tiled desktop. Its terminal keeps printing lines."""
-        def box(x, y, w, h, fill, rx=4, extra=""):
-            p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
-                  f'fill="{fill}"{extra}/>')
+        """A retro computer typing to itself."""
+        ink, case, dim, glass = "#1A1D26", "#D3C6AA", "#AD9F85", "#1E2326"
 
-        box(58, 540, 232, 168, c["line"], 14)
-        box(68, 550, 212, 148, c["desk"], 6)
-        box(76, 558, 196, 10, c["win"])
-        # Three windows slide past a fixed focus frame, like niri's scrolling columns.
-        p.add('<clipPath id="lap"><rect x="72" y="574" width="204" height="118"/></clipPath>'
-              '<g clip-path="url(#lap)"><g class="reel">')
-        for n in range(6):
-            x, kind = 76 + n * 104, n % 3
-            box(x, 576, 96, 114, c["sky"] if kind == 1 else c["win"], 6)
-            if kind == 0:
-                for i, (w, name) in enumerate(((60, "green"), (78, "text"), (48, "aqua"),
-                                               (66, "blue"), (36, "yellow"), (72, "orange"))):
-                    box(x + 8, 586 + i * 16, w, 6, c[name], 3)
-            elif kind == 1:
-                p.add(f'<circle cx="{x + 68}" cy="604" r="11" fill="{c["orb"]}"/>'
-                      f'<path d="M{x} 664Q{x + 30} 626 {x + 56} 652T{x + 96} 644V684Q{x + 96} 690 '
-                      f'{x + 90} 690H{x + 6}Q{x} 690 {x} 684Z" fill="{c["mid"]}"/>')
-            else:
-                for i, name in enumerate(("purple", "aqua", "yellow", "red")):
-                    box(x + 8, 588 + i * 24, 12, 12, c[name], 3)
-                    box(x + 26, 591 + i * 24, 58 - i * 8, 6, c["soft"], 3)
-        p.add("</g></g>")
-        box(76, 576, 96, 114, "none", 6, f' stroke="{c["green"]}" stroke-width="3"')
-        p.add(f'<path d="M34 712H314L298 732Q294 736 286 736H62Q54 736 50 732Z" '
-              f'fill="{c["line"]}"/>')
-        box(146, 712, 56, 7, c["desk"], 3)
-    p.add('<g transform="translate(458.3 -201.2) scale(.58)">' if wide
-          else '<g transform="translate(4 100) scale(.88)">')
+        def box(x, y, w, h, fill, rx=4, edge=3.5, extra=""):
+            stroke = f' stroke="{ink}" stroke-width="{edge}"' if edge else ""
+            p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}"{stroke}{extra}/>')
+
+        # Monitor, bezel and screen.
+        box(82, 492, 184, 158, case, 22)
+        box(98, 508, 152, 112, dim, 16, 0)
+        box(106, 516, 136, 96, glass, 12)
+        p.add('<path d="M250 498Q263 501 263 516V628Q263 643 250 646Z" fill="#B9AB91"/>'
+              '<path d="M112 552V530Q112 522 120 522H152" fill="none" stroke="#475258" '
+              'stroke-width="4" stroke-linecap="round"/>')
+        for x in (194, 210):
+            p.add(f'<circle cx="{x}" cy="636" r="6" fill="{dim}" stroke="{ink}" stroke-width="2"/>')
+        lines = ((118, 528, 54, "#A7C080"), (130, 543, 84, "#D3C6AA"), (130, 558, 62, "#83C092"),
+                 (118, 573, 92, "#7FBBB3"), (130, 588, 46, "#DBBC7F"))
+        for i, (x, y, w, colour) in enumerate(lines):
+            box(x, y, w, 7, colour, 3.5, 0, f' class="ln" style="animation-delay:{i * 0.55:.2f}s"')
+        box(118, 600, 12, 8, "#D3C6AA", 1, 0, ' class="blink"')
+        for i in range(5):
+            box(108 + i * 11, 630, 6, 11, dim, 3, 0)
+        p.add('<circle class="led" cx="236" cy="636" r="6" fill="#E69875"/>')
+        # Stand, drive unit and keyboard.
+        box(148, 650, 52, 14, dim, 3)
+        box(92, 662, 164, 30, case, 8)
+        box(112, 673, 70, 7, glass, 3, 0)
+        box(222, 671, 18, 11, "#A7C080", 3, 2.5)
+        p.add(f'<path d="M88 704H260L278 732H70Z" fill="{case}" stroke="{ink}" stroke-width="3.5" '
+              'stroke-linejoin="round"/>')
+        box(70, 732, 208, 9, dim, 3)
+        for row, (y, x0, step) in enumerate(((709, 100, 19), (720, 94, 20))):
+            for i in range(8):
+                box(x0 + i * step, y, 13, 8, "#475258", 2, 0,
+                    f' class="key" style="animation-delay:-{((i * 5 + row * 3) % 8) * 0.15:.2f}s"')
+    p.add('<g transform="translate(483 -176) scale(.58)">' if wide
+          else '<g transform="translate(43.5 203) scale(.75)">')
     appear(p, 2.1, logo)
     p.add("</g>")
 
@@ -370,18 +408,22 @@ def desktop(theme, wide=False):
     skills = (
         ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
                                 ("JavaScript", "javascript"), ("Bash", "gnubash"))),
-        ("", "green", (("Lua", "lua"), ("Nix", "nixos"), ("HTML", "html5"), ("CSS", "css"))),
-        ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"))),
-        ("cloud", "aqua", (("Docker", "docker"), ("AWS", "aws"), ("Vercel", "vercel"))),
-        ("systems", "blue", (("Linux", "linux"), ("Arch", "archlinux"), ("Windows", "windows"), ("macOS", "apple"))),
-        ("", "blue", (("NixOS", "nixos"), ("BSD", "freebsd"), ("systemd", "systemd"), ("pacman", "pacman"))),
+        ("", "green", (("Lua", "lua"), ("Nix", "nixos"))),
+        ("web", "aqua", (("HTML", "html5"), ("CSS", "css"), ("React", "react"),
+                         ("Node.js", "nodedotjs"))),
+        ("database", "purple", (("MySQL", "mysql"),)),
+        ("devops", "aqua", (("Docker", "docker"), ("AWS", "aws"), ("Vercel", "vercel"))),
+        ("systems", "blue", (("Linux", "linux"), ("Arch Linux", "archlinux"), ("NixOS", "nixos"),
+                             ("BSD", "freebsd"))),
+        ("", "blue", (("macOS", "apple"), ("Windows", "windows"), ("systemd", "systemd"),
+                      ("pacman", "pacman"))),
         ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"),
                                ("Helix", "helix"))),
-        ("tools", "orange", (("git", "git"), ("GitHub", "github"),
+        ("tools", "orange", (("Git", "git"), ("GitHub", "github"),
                              ("GitHub Actions", "githubactions"))),
     )
     # One chip per skill. They pop in, then a highlight passes across them.
-    y, count, group = 1016, 0, ""
+    y, count, group = 1010, 0, ""
     for key, colour, items in skills:
         if key:
             def label():
@@ -389,20 +431,20 @@ def desktop(theme, wide=False):
             appear(p, 4.8 + count * 0.05, label)
         x = 214
         for name, slug in items:
-            w = 60 + REGULAR.width(name, 26)
+            w = 56 + REGULAR.width(name, 26)
             start = len(p.body)
             p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" fill="{c["desk"]}"/>'
                   f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" '
                   f'fill="none" stroke="{c[colour]}" stroke-width="2" '
                   f'style="animation-delay:{BOOT + (6.5 + count * 0.12) * PACE:.2f}s"/>')
             p.icon(slug, x + 12, y + 9, 26, c[colour])
-            p.text(x + 46, y + 31, name, REGULAR, 26, c["text"])
+            p.text(x + 44, y + 31, name, REGULAR, 26, c["text"])
             p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + (4.8 + count * 0.05) * PACE:.2f}s">',
                               *p.body[start:], "</g>"]
-            x += w + 10
+            x += w + 8
             count += 1
-        assert x - 10 <= 860, f"skill row at {y} is too wide"
-        y += 54
+        assert x - 8 <= 860, f"skill row at {y} is too wide"
+        y += 49
 
     # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
     split = len(p.body)
@@ -486,27 +528,27 @@ def desktop(theme, wide=False):
 
     p.style = (
         ".open{transform-box:fill-box;transform-origin:center;"
-        "animation:open .55s cubic-bezier(.2,1.25,.4,1) both}"
-        "@keyframes open{from{opacity:0;transform:translateY(40px) scale(.9)}}"
-        f".boot{{opacity:0;transform-origin:{p.w // 2}px 450px;animation:boot 2.7s both}}"
+        "animation:open .9s cubic-bezier(.16,1,.3,1) both}"
+        "@keyframes open{from{opacity:0;transform:translateY(24px) scale(.96)}}"
+        f".boot{{opacity:0;transform-origin:{p.w // 2}px 450px;animation:boot 2.9s cubic-bezier(.65,0,.35,1) both}}"
         "@keyframes boot{0%,78%{opacity:1;transform:scale(1,1)}"
         "90%{opacity:1;transform:scale(1,.004)}100%{opacity:0;transform:scale(0,.004)}}"
         ".beam{opacity:0;animation:beam 2.7s both}"
         "@keyframes beam{0%,80%{opacity:0}88%,94%{opacity:1}100%{opacity:0}}"
-        ".log{animation:log .01s both}"
+        ".log{animation:log .35s ease-out both}"
         "@keyframes log{from{opacity:0}}"
-        ".in{animation:in .45s ease-out both}"
+        ".in{animation:in .8s cubic-bezier(.16,1,.3,1) both}"
         "@keyframes in{from{opacity:0;transform:translateX(-10px)}}"
         ".type{transform:translateX(var(--w));animation:type .5s both}"
         "@keyframes type{from{transform:translateX(0)}}"
-        ".blink{animation:blink 1.4s steps(1) infinite}"
-        "@keyframes blink{50%{opacity:0}}"
+        ".blink{animation:blink 1.4s ease-in-out infinite}"
+        "@keyframes blink{0%,40%{opacity:1}55%,85%{opacity:0}100%{opacity:1}}"
         ".slice{transform-origin:450px 1396px;transform-box:view-box;animation:slice 4s linear infinite}"
         "@keyframes slice{from{transform:translateY(0) scaleY(.15)}to{transform:translateY(92px) scaleY(1)}}"
         ".grid{animation:grid 2.2s cubic-bezier(.55,0,1,.45) infinite}"
         "@keyframes grid{from{transform:translateY(0)}to{transform:translateY(110px)}}"
-        ".pop{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}"
-        "@keyframes pop{from{opacity:0;transform:scale(.6)}}"
+        ".pop{transform-box:fill-box;transform-origin:center;animation:pop .7s cubic-bezier(.16,1,.3,1) both}"
+        "@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.92)}}"
         ".glint{stroke-opacity:.35;animation:glint 7s ease-in-out infinite}"
         "@keyframes glint{0%,14%,100%{stroke-opacity:.35}6%{stroke-opacity:1}}"
         ".spin{transform-box:fill-box;transform-origin:center;animation:spin 1.6s linear infinite}"
@@ -516,11 +558,18 @@ def desktop(theme, wide=False):
         ".star{opacity:0;animation:star 5s ease-in 2s infinite}"
         "@keyframes star{0%{opacity:0;transform:translate(0,0)}3%{opacity:1}"
         "22%,100%{opacity:0;transform:translate(260px,82px)}}"
-        ".reel{animation:reel 7.5s cubic-bezier(.7,0,.2,1) infinite}"
-        "@keyframes reel{0%,24%{transform:translateX(0)}33%,57%{transform:translateX(-104px)}"
-        "66%,90%{transform:translateX(-208px)}100%{transform:translateX(-312px)}}"
+        ".ln{transform-box:fill-box;transform-origin:left;animation:ln 6s steps(10) infinite both}"
+        "@keyframes ln{0%{transform:scaleX(0)}12%,90%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
+        ".wave{animation:wave 3s ease-in-out infinite}"
+        "@keyframes wave{50%{opacity:.25}}"
+        ".charge{transform-box:fill-box;transform-origin:left;animation:charge 5s ease-in-out infinite}"
+        "@keyframes charge{0%{transform:scaleX(.2)}80%,100%{transform:scaleX(1)}}"
+        ".led{animation:led 2.4s ease-in-out infinite}"
+        "@keyframes led{50%{opacity:.3}}"
+        ".key{animation:key 1.2s ease-out infinite}"
+        "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.reel,.pop,.glint,.open,.boot,.beam,.log,.spin{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.pop,.glint,.open,.boot,.beam,.log,.spin{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
@@ -531,8 +580,8 @@ def desktop(theme, wide=False):
                  f"Projects: still compiling, new work ships here soon. Email: {EMAIL}.")
 
 
-PANELS = {"linux-desktop-11": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-11-tall": desktop}
+PANELS = {"linux-desktop-12": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-12-tall": desktop}
 
 
 def main():
