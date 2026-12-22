@@ -136,11 +136,15 @@ def window(p, x, y, w, h, active=False):
           f'stroke="{c["green"] if active else c["line"]}" stroke-width="3"/>')
 
 
+# Seconds the boot screen takes before the desktop's own animations begin.
+BOOT = 2.7
+
+
 def appear(p, delay, draw):
     """Fade in whatever draw() adds, once, after delay seconds."""
     start = len(p.body)
     draw()
-    p.body[start:] = [f'<g class="in" style="animation-delay:{delay:.2f}s">',
+    p.body[start:] = [f'<g class="in" style="animation-delay:{BOOT + delay:.2f}s">',
                       *p.body[start:], "</g>"]
 
 
@@ -153,14 +157,37 @@ def prompt(p, x, y, command="", delay=0.0):
     w = REGULAR.width(command, 26) + 6
     p.text(cx, y, command, REGULAR, 26, p.c["soft"])
     p.add(f'<rect class="type" x="{cx - 2:.0f}" y="{y - 27}" width="{w:.0f}" height="36" '
-          f'fill="{p.c["win"]}" style="--w:{w:.0f}px;animation-delay:{delay}s;'
+          f'fill="{p.c["win"]}" style="--w:{w:.0f}px;animation-delay:{BOOT + delay:.2f}s;'
           f'animation-timing-function:steps({len(command)})"/>')
+
+
+def boot_screen(p):
+    """A systemd-style boot log that snaps shut like an old tube screen.
+
+    It is invisible unless animation runs, so a still image shows the desktop.
+    """
+    c = p.c
+    p.add(f'<g class="boot"><rect width="{W}" height="{p.h}" fill="{c["desk"]}"/>')
+    units = ("Mounted /home/devnixbyte", "Started whoami.service", "Started fetch.service",
+             "Loaded skills.target", "Started horizon.service", "Reached target desktop")
+    for n, unit in enumerate(units):
+        start = len(p.body)
+        y = 320 + n * 50
+        p.text(170, y, "[", REGULAR, 26, c["soft"])
+        p.text(204, y, "OK", BOLD, 26, c["green"])
+        p.text(254, y, "]", REGULAR, 26, c["soft"])
+        p.text(296, y, unit, REGULAR, 26, c["text"])
+        p.body[start:] = [f'<g class="log" style="animation-delay:{0.15 + n * 0.27:.2f}s">',
+                          *p.body[start:], "</g>"]
+    p.add("</g>")
+    p.add(f'<rect class="beam" x="0" y="448" width="{W}" height="4" fill="{c["text"]}"/>')
 
 
 def desktop(theme):
     p = Panel(H, theme)
     c = p.c
 
+    cuts = [len(p.body)]
     # Top bar: one rounded strip with numbered workspaces, host and place.
     def capsule(x, y, w, h, fill):
         p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{h / 2}" fill="{fill}"/>')
@@ -176,6 +203,7 @@ def desktop(theme):
     capsule(872 - w, 28, w, 44, c["desk"])
     p.text(872 - w / 2, 59, "Delhi, India", REGULAR, 26, c["text"], "middle")
 
+    cuts.append(len(p.body))
     # Window 1: who.
     window(p, 20, 96, 860, 240)
     prompt(p, 52, 148, "whoami", 0.3)
@@ -183,6 +211,7 @@ def desktop(theme):
     appear(p, 1.2, lambda: p.text(52, 296, "Into DevOps, Linux and AI engineering",
                                   MEDIUM, 30, c["text"]))
 
+    cuts.append(len(p.body))
     # Window 2: fetch.
     window(p, 20, 352, 860, 608, active=True)
     prompt(p, 52, 404, "fetch", 1.6)
@@ -278,6 +307,7 @@ def desktop(theme):
               f'height="28" fill="{c["text"]}"/>')
     appear(p, 4.1, cursor)
 
+    cuts.append(len(p.body))
     p.add('<g transform="translate(0 40)">')
     # Window 3: skills. An empty key continues the row above.
     window(p, 20, 936, 860, 522)
@@ -309,10 +339,10 @@ def desktop(theme):
             p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" fill="{c["desk"]}"/>'
                   f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" '
                   f'fill="none" stroke="{c[colour]}" stroke-width="2" '
-                  f'style="animation-delay:{6.5 + count * 0.12:.2f}s"/>')
+                  f'style="animation-delay:{BOOT + 6.5 + count * 0.12:.2f}s"/>')
             p.icon(slug, x + 12, y + 9, 26, c[colour])
             p.text(x + 46, y + 31, name, REGULAR, 26, c["text"])
-            p.body[start:] = [f'<g class="pop" style="animation-delay:{4.8 + count * 0.05:.2f}s">',
+            p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + 4.8 + count * 0.05:.2f}s">',
                               *p.body[start:], "</g>"]
             x += w + 10
             count += 1
@@ -368,7 +398,27 @@ def desktop(theme):
 
     p.add("</g>")
 
+    cuts.append(len(p.body))
+    # The windows open one after another, the way a tiling desktop fills up.
+    opened = []
+    for n, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.18:.2f}s">',
+                   *p.body[a:b], "</g>"]
+    p.body[cuts[0]:] = opened
+
+    boot_screen(p)
+
     p.style = (
+        ".open{transform-box:fill-box;transform-origin:center;"
+        "animation:open .55s cubic-bezier(.2,1.25,.4,1) both}"
+        "@keyframes open{from{opacity:0;transform:translateY(40px) scale(.9)}}"
+        ".boot{opacity:0;transform-origin:450px 450px;animation:boot 2.7s both}"
+        "@keyframes boot{0%,78%{opacity:1;transform:scale(1,1)}"
+        "90%{opacity:1;transform:scale(1,.004)}100%{opacity:0;transform:scale(0,.004)}}"
+        ".beam{opacity:0;animation:beam 2.7s both}"
+        "@keyframes beam{0%,80%{opacity:0}88%,94%{opacity:1}100%{opacity:0}}"
+        ".log{animation:log .01s both}"
+        "@keyframes log{from{opacity:0}}"
         ".in{animation:in .45s ease-out both}"
         "@keyframes in{from{opacity:0;transform:translateX(-10px)}}"
         ".type{transform:translateX(var(--w));animation:type .5s both}"
@@ -391,7 +441,7 @@ def desktop(theme):
         ".code{transform-box:fill-box;transform-origin:left;animation:code 6s ease-out infinite both}"
         "@keyframes code{0%{transform:scaleX(0)}8%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code,.pop,.glint{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code,.pop,.glint,.open,.boot,.beam,.log{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
@@ -401,7 +451,7 @@ def desktop(theme):
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-6": desktop}
+PANELS = {"linux-desktop-7": desktop}
 
 
 def main():
