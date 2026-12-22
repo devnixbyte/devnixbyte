@@ -155,7 +155,7 @@ def desktop(theme):
     window(p, 20, 96, 860, 320, active=True)
     prompt(p, 52, 148, "whoami")
     p.text(50, 252, "Devender Singh", BOLD, 86, c["text"])
-    p.text(52, 316, "Looking for DevOps / Linux engineer roles", MEDIUM, 30, c["text"])
+    p.text(52, 316, "Into DevOps, Linux and AI engineering", MEDIUM, 30, c["text"])
     p.text(52, 374, "Final-year CSE, Data Science. Graduating mid-2027", REGULAR, 26, c["soft"])
 
     # Window 2: the machine.
@@ -191,8 +191,8 @@ def desktop(theme):
     p.style = (".blink{animation:b 1.8s steps(1) infinite}"
                "@keyframes b{50%{opacity:0}}"
                "@media (prefers-reduced-motion:reduce){.blink{animation:none}}")
-    return p.svg("A Linux desktop. Devender Singh, Delhi, India. Looking for DevOps and "
-                 "Linux engineer roles. Final-year CSE (Data Science) student, graduating "
+    return p.svg("A Linux desktop. Devender Singh, Delhi, India. Into DevOps, Linux "
+                 "and AI engineering. Final-year CSE (Data Science) student, graduating "
                  "mid-2027. OS: CachyOS (Arch-based). Init: systemd. Packages: pacman. "
                  "Version control: git. CI: GitHub Actions.")
 
