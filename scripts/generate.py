@@ -1,45 +1,53 @@
 #!/usr/bin/env python3
-"""Draw the rack panels in assets/.
+"""Draw the profile panels in assets/: an Everforest landscape in two parts.
 
     pip install fonttools uharfbuzz
     python3 scripts/generate.py
 
-Every panel is a 900 wide faceplate with the same screws and left margin, so the
-stack reads as one rack. All lettering is converted to paths.
+Palette: https://github.com/sainnhe/everforest (medium contrast).
+All lettering is converted to paths, because GitHub will not load fonts in SVGs.
 """
 
+import io
+import random
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
 W = 900
-LEFT, RIGHT = 80, W - 80    # content grid, shared by every panel
+LEFT = 64
 
-ORANGE = "#E8590C"
-AMBER = "#E0A100"
-
+# far, mid and near are the three layers of the forest, back to front.
 THEMES = {
-    "dark": dict(metal="#24282B", line="#3A4045", text="#E8E4DA",
-                 soft="#B3B0A8", recess="#16181A"),
-    "light": dict(metal="#E2DDD1", line="#B9B2A3", text="#1E2022",
-                  soft="#47494B", recess="#F3F0E8"),
+    "dark": dict(sky="#2D353B", text="#D3C6AA", soft="#9DA9A0", orb="#DBBC7F",
+                 far="#3D484D", mid="#425047", near="#232A2E", spark="#A7C080",
+                 green="#A7C080", aqua="#83C092", blue="#7FBBB3",
+                 yellow="#DBBC7F", orange="#E69875"),
+    "light": dict(sky="#FDF6E3", text="#4F5B62", soft="#5C6A72", orb="#DFA000",
+                  far="#E6E2CC", mid="#BDC9A0", near="#829181", spark="#F57D26",
+                  green="#8DA101", aqua="#35A77C", blue="#3A94C5",
+                  yellow="#DFA000", orange="#F57D26"),
 }
 
 
 class Font:
-    def __init__(self, key, filename):
-        path = ROOT / "fonts" / filename
+    def __init__(self, key, weight):
         self.key = key
-        self.tt = TTFont(path)
+        tt = instantiateVariableFont(TTFont(ROOT / "fonts" / "Outfit-Variable.ttf"),
+                                     {"wght": weight})
+        data = io.BytesIO()
+        tt.save(data)
+        self.tt = TTFont(io.BytesIO(data.getvalue()))
         self.glyphs = self.tt.getGlyphSet()
         self.order = self.tt.getGlyphOrder()
         self.upem = self.tt["head"].unitsPerEm
-        self.hb = hb.Font(hb.Face(hb.Blob.from_file_path(str(path))))
+        self.hb = hb.Font(hb.Face(data.getvalue()))
 
     def shape(self, text):
         buf = hb.Buffer()
@@ -48,132 +56,134 @@ class Font:
         hb.shape(self.hb, buf)
         return list(zip(buf.glyph_infos, buf.glyph_positions))
 
+    def width(self, text, size):
+        return sum(p.x_advance for _, p in self.shape(text)) * size / self.upem
+
     def path(self, gid):
         pen = SVGPathPen(self.glyphs, ntos=lambda v: f"{v:.0f}")
         self.glyphs[self.order[gid]].draw(pen)
         return pen.getCommands()
 
 
-BOLD = Font("b", "BarlowCondensed-Bold.ttf")
-SEMI = Font("s", "BarlowCondensed-SemiBold.ttf")
-MED = Font("m", "BarlowCondensed-Medium.ttf")
-MONO = Font("t", "B612Mono-Regular.ttf")
+BOLD = Font("b", 700)
+MEDIUM = Font("m", 500)
+REGULAR = Font("r", 400)
 
 
 class Panel:
     def __init__(self, height, theme):
         self.h = height
-        self.c = c = THEMES[theme]
+        self.c = THEMES[theme]
         self.defs = {}
-        self.body = []
+        self.body = [f'<rect width="{W}" height="{height}" fill="{self.c["sky"]}"/>']
         self.style = ""
-        self.add(f'<rect x="1" y="1" width="{W - 2}" height="{height - 2}" rx="10" '
-                 f'fill="{c["metal"]}" stroke="{c["line"]}" stroke-width="2"/>')
-        for x in (32, W - 32):
-            for y in (32, height - 32):
-                self.add(f'<circle cx="{x}" cy="{y}" r="8" fill="none" stroke="{c["line"]}" '
-                         f'stroke-width="2"/><path d="M{x - 4} {y + 4}l8 -8" '
-                         f'stroke="{c["line"]}" stroke-width="2"/>')
 
     def add(self, markup):
         self.body.append(markup)
 
-    def width(self, font, text, size, track=0):
-        adv = sum(p.x_advance for _, p in font.shape(text))
-        return adv * size / font.upem + track * max(len(text) - 1, 0)
-
-    def text(self, x, y, text, font, size, fill, anchor="start", track=0):
+    def text(self, x, y, text, font, size, fill, anchor="start"):
         assert size >= 26, f"{text!r} is below the 26 unit minimum"
-        w = self.width(font, text, size, track)
+        w = font.width(text, size)
         x -= {"start": 0, "middle": w / 2, "end": w}[anchor]
         s = size / font.upem
         pen, uses = 0, []
         for info, pos in font.shape(text):
-            gid = info.codepoint
-            d = font.path(gid)
+            d = font.path(info.codepoint)
             if d:
-                ref = f"{font.key}{gid}"
+                ref = f"{font.key}{info.codepoint}"
                 self.defs[ref] = d
-                uses.append(f'<use href="#{ref}" x="{pen + pos.x_offset:.0f}"'
-                            f' y="{pos.y_offset:.0f}"/>')
-            pen += pos.x_advance + track / s
+                uses.append(f'<use href="#{ref}" x="{pen + pos.x_offset:.0f}"/>')
+            pen += pos.x_advance
         self.add(f'<g fill="{fill}" transform="translate({x:.1f} {y:.1f}) '
                  f'scale({s:.5f} {-s:.5f})">{"".join(uses)}</g>')
-        return w
+
+    def ridge(self, fill, start, curves):
+        """A hill from the left edge to the right, filled down to the bottom."""
+        self.add(f'<path d="M0 {start}{curves}V{self.h}H0Z" fill="{fill}"/>')
+
+    def pine(self, x, base, height, fill):
+        half, top = height * .23, base - height
+        pts = [(x, top)]
+        for tier, spread in ((.36, .58), (.64, .8), (.93, 1.0)):
+            pts += [(x + half * spread, top + height * tier),
+                    (x + half * spread * .45, top + height * (tier - .06))]
+        pts[-1] = (x + 3, top + height * .93)
+        pts += [(x + 3, base), (x - 3, base)]
+        pts += [(2 * x - px, py) for px, py in reversed(pts[1:-2])]
+        d = "L".join(f"{px:.1f} {py:.1f}" for px, py in pts)
+        self.add(f'<path d="M{d}Z" fill="{fill}"/>')
+
+    def grove(self, seed, x0, x1, base, low, high, step, fill):
+        rng = random.Random(seed)
+        x = x0
+        while x <= x1:
+            self.pine(x, base + rng.uniform(-6, 6), rng.uniform(low, high), fill)
+            x += step * rng.uniform(.7, 1.3)
 
     def svg(self, label):
         defs = "".join(f'<path id="{k}" d="{d}"/>' for k, d in self.defs.items())
         style = f"<style>{self.style}</style>" if self.style else ""
+        clip = f'<clipPath id="card"><rect width="{W}" height="{self.h}" rx="18"/></clipPath>'
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{self.h}" '
                 f'viewBox="0 0 {W} {self.h}" role="img" aria-label="{escape(label)}">'
-                f'{style}<defs>{defs}</defs>{"".join(self.body)}</svg>\n')
+                f'{style}<defs>{clip}{defs}</defs>'
+                f'<g clip-path="url(#card)">{"".join(self.body)}</g></svg>\n')
 
 
-def nameplate(theme):
-    p = Panel(420, theme)
+def hero(theme):
+    p = Panel(580, theme)
     c = p.c
-    p.text(LEFT - 4, 186, "Devender Singh", BOLD, 128, c["text"], track=0.5)
+    # Moon at night, low sun in the morning. It sets behind the far ridge.
+    p.add(f'<circle cx="742" cy="342" r="46" fill="{c["orb"]}"/>')
 
-    p.add(f'<circle class="blink" cx="{LEFT + 9}" cy="232" r="9" fill="{ORANGE}"/>')
-    p.text(LEFT + 34, 245, "Looking for DevOps / Linux engineer roles", MED, 40, c["text"])
+    size = min(124, 124 * (W - 2 * LEFT) / BOLD.width("Devender Singh", 124))
+    p.text(LEFT - 4, 160, "Devender Singh", BOLD, size, c["text"])
+    p.text(LEFT, 222, "Looking for DevOps / Linux engineer roles", MEDIUM, 36, c["text"])
+    p.text(LEFT, 280, "Final-year CSE, Data Science", REGULAR, 28, c["soft"])
+    p.text(LEFT, 318, "Graduating mid-2027, Delhi, India", REGULAR, 28, c["soft"])
 
-    p.add(f'<path d="M{LEFT} 292H{RIGHT}" stroke="{c["line"]}" stroke-width="2"/>')
-    p.text(LEFT, 342, "Final-year CSE, Data Science", MONO, 26, c["soft"])
-    p.text(LEFT, 378, "Graduating mid-2027", MONO, 26, c["soft"])
-    p.text(RIGHT, 378, "Delhi, India", MONO, 26, c["soft"], "end")
+    p.ridge(c["far"], 430, "C150 370 270 380 400 420S620 340 720 370S850 410 900 390")
+    p.ridge(c["mid"], 480, "C130 450 230 430 360 466S600 500 700 456S840 430 900 440")
+    p.grove(4, 30, 260, 474, 40, 82, 30, c["mid"])
+    p.grove(9, 640, 890, 462, 44, 96, 30, c["mid"])
+    p.ridge(c["near"], 530, "C160 500 300 560 470 550S760 500 900 525")
+    p.grove(2, 0, 190, 548, 60, 150, 34, c["near"])
+    p.grove(7, 740, 905, 548, 56, 136, 34, c["near"])
 
-    p.style = (".blink{animation:b 3.2s ease-in-out infinite}"
-               "@keyframes b{0%,50%,100%{opacity:1}75%{opacity:.25}}"
+    # One firefly, or one falling leaf by day. The only thing that moves.
+    p.add(f'<circle class="blink" cx="330" cy="478" r="6" fill="{c["spark"]}"/>')
+    p.style = (".blink{animation:b 3.6s ease-in-out infinite}"
+               "@keyframes b{0%,45%,100%{opacity:1}72%{opacity:.1}}"
                "@media (prefers-reduced-motion:reduce){.blink{animation:none}}")
     return p.svg("Devender Singh. Looking for DevOps and Linux engineer roles. "
-                 "Delhi, India. Final-year CSE (Data Science) student, "
-                 "graduating mid-2027.")
-
-
-def project(theme):
-    p = Panel(230, theme)
-    c = p.c
-    p.text(LEFT - 2, 112, "mcu-explorer", BOLD, 68, c["text"], track=0.5)
-    p.text(LEFT, 164, "Marvel films and series", MED, 34, c["soft"])
-
-    # Two drive bays.
-    for i, label in enumerate(("nightly sync", "154 tests")):
-        y = 48 + i * 74
-        x = RIGHT - 330
-        p.add(f'<rect x="{x}" y="{y}" width="330" height="60" rx="5" fill="{c["recess"]}" '
-              f'stroke="{c["line"]}" stroke-width="2"/>'
-              f'<path d="M{x + 22} {y + 14}v32M{x + 32} {y + 14}v32" stroke="{c["line"]}" '
-              f'stroke-width="4" stroke-linecap="round"/>'
-              f'<circle cx="{x + 302}" cy="{y + 30}" r="6" fill="{AMBER}"/>')
-        p.text(x + 56, y + 39, label, MONO, 26, c["text"])
-    return p.svg("mcu-explorer, Marvel films and series. Nightly sync, 154 tests. "
-                 "Links to the repository.")
+                 "Final-year CSE (Data Science) student, graduating mid-2027. "
+                 "Delhi, India.")
 
 
 def tools(theme):
     p = Panel(270, theme)
     c = p.c
-    names = ("Linux", "systemd", "pacman", "git", "GitHub Actions")
-    xs = [LEFT + 60 + i * 155 for i in range(len(names))]
-    p.text(LEFT, 72, "CachyOS (Arch-based), every day", MED, 34, c["text"])
-    for x, name in zip(xs, names):
-        p.add(f'<rect x="{x - 30}" y="112" width="60" height="48" rx="5" '
-              f'fill="{c["recess"]}" stroke="{c["line"]}" stroke-width="2"/>'
-              f'<path d="M{x - 14} 112v10M{x - 5} 112v10M{x + 4} 112v10M{x + 13} 112v10" '
-              f'stroke="{c["soft"]}" stroke-width="2"/>')
-        p.text(x, 236, name, SEMI, 30, c["text"], "middle", track=0.5)
-    # Patch cables, each drawn from a plug seated in its port.
-    for a, b, colour in ((0, 2, ORANGE), (3, 4, AMBER)):
-        x1, x2 = xs[a], xs[b]
-        p.add(f'<path d="M{x1} 148C{x1} 214 {x2} 214 {x2} 148" fill="none" '
-              f'stroke="{colour}" stroke-width="5" stroke-linecap="round"/>')
-        for x in (x1, x2):
-            p.add(f'<rect x="{x - 11}" y="132" width="22" height="22" rx="3" fill="{colour}"/>')
+    p.text(W / 2, 76, "CachyOS (Arch-based), every day", MEDIUM, 34, c["text"], "middle")
+
+    items = (("Linux", "green"), ("systemd", "aqua"), ("pacman", "blue"),
+             ("git", "orange"), ("GitHub Actions", "yellow"))
+    gap = 50
+    widths = [REGULAR.width(n, 28) for n, _ in items]
+    x = (W - sum(widths) - gap * (len(items) - 1)) / 2
+    for (name, colour), w in zip(items, widths):
+        p.add(f'<rect x="{x:.1f}" y="112" width="{w:.1f}" height="5" rx="2.5" fill="{c[colour]}"/>')
+        p.text(x, 156, name, REGULAR, 28, c["text"])
+        x += w + gap
+
+    # The forest floor closes the page.
+    p.ridge(c["far"], 222, "C160 190 300 196 450 222S750 190 900 206")
+    p.grove(5, 20, 880, 244, 22, 46, 38, c["mid"])
+    p.ridge(c["near"], 244, "C220 230 380 262 560 248S800 232 900 244")
     return p.svg("Daily system: CachyOS (Arch-based). Tools: Linux, systemd, pacman, "
                  "git, GitHub Actions.")
 
 
-PANELS = {"nameplate": nameplate, "project": project, "tools": tools}
+PANELS = {"hero": hero, "tools": tools}
 
 
 def main():
