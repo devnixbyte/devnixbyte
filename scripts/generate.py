@@ -25,7 +25,8 @@ from fontTools.varLib.instancer import instantiateVariableFont
 ROOT = Path(__file__).resolve().parent.parent
 
 W = 900                           # tall layout, for phones; its height varies
-WIDE_W, WIDE_H = 1556, 1208        # two columns, for everything else
+WIDE_W, WIDE_H = 1556, 1266        # two columns, for everything else
+GROW = 58                          # extra height that the larger skills need
 
 THEMES = {
     "dark": dict(desk="#1E2326", win="#272E33", line="#414B50", text="#D3C6AA",
@@ -426,7 +427,7 @@ def type_in_turn(parts, start):
 def desktop(theme, wide=False):
     tail = projects_height()
     p = (Panel(WIDE_W, WIDE_H + tail - 210, theme) if wide
-         else Panel(W, 1862 + 2 * tail + 16 + 20, theme))
+         else Panel(W, 1862 + 2 * GROW + 2 * tail + 16 + 20, theme))
     c = p.c
 
     left = 640 if wide else 860   # width of whoami and fetch
@@ -489,7 +490,7 @@ def desktop(theme, wide=False):
 
     cuts.append(len(p.body))
     # Window 2: fetch.
-    window(p, 20, 352, left, 608)
+    window(p, 20, 352, left, 608 + GROW)
     prompt(p, 52, 404, "fetch", 1.6)
 
     def logo():
@@ -540,7 +541,7 @@ def desktop(theme, wide=False):
                                 ("calendar", "year", "Final year"),
                                 ("flag", "graduates", "mid-2027"),
                                 ("pin", "city", "Delhi, India"))),
-        ("system", "green", 660, (("disc", "os", "NixOS, Arch Linux"),
+        ("system", "green", 680, (("disc", "os", "NixOS, Arch Linux"),
                                   ("tiles", "wm", "niri"),
                                   ("screen", "display", "Wayland"),
                                   ("shell", "shell", "zsh"),
@@ -556,12 +557,12 @@ def desktop(theme, wide=False):
             p.text(340, top, title, BOLD, 26, c["on"])
         appear(p, delay, head)
         for n, (glyph, key, value) in enumerate(rows):
-            y = top + 46 + n * 36
+            y = top + 46 + n * 40
             last = n == len(rows) - 1
 
             def row():
-                stem = y - 9 if last else y + 27
-                p.add(f'<path d="M338 {y - 36 if n else top + 10}V{stem}M338 {y - 9}H358" '
+                stem = y - 9 if last else y + 31
+                p.add(f'<path d="M338 {y - 40 if n else top + 10}V{stem}M338 {y - 9}H358" '
                       f'fill="none" stroke="{c["line"]}" stroke-width="3" stroke-linecap="round"/>')
                 p.add(f'<path transform="translate(368 {y - 21})" d="{GLYPHS[glyph]}" fill="none" '
                       f'stroke="{c[colour]}" stroke-width="2.2" stroke-linecap="round" '
@@ -586,20 +587,20 @@ def desktop(theme, wide=False):
 
     for i, name in enumerate(("red", "orange", "yellow", "green", "aqua", "blue", "purple")):
         appear(p, 3.5 + i * 0.07, lambda: p.add(
-            f'<rect x="{564 + i * 40}" y="882" width="30" height="22" rx="6" fill="{c[name]}"/>'))
+            f'<rect x="{564 + i * 40}" y="{882 + GROW}" width="30" height="22" rx="6" fill="{c[name]}"/>'))
 
     p.add("</g>")
 
     def cursor():
-        prompt(p, 52, 928)
-        p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="906" width="15" '
+        prompt(p, 52, 928 + GROW)
+        p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="{906 + GROW}" width="15" '
               f'height="28" fill="{c["text"]}"/>')
     appear(p, 4.1, cursor)
 
     cuts.append(len(p.body))
-    p.add('<g transform="translate(0 40)">')
+    p.add(f'<g transform="translate(0 {40 + GROW})">')
     # Window 3: skills. An empty key continues the row above.
-    window(p, 20, 936, 860, 594)
+    window(p, 20, 936, 860, 594 + GROW)
     prompt(p, 52, 988, "skills", 4.3)
     skills = (
         ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
@@ -625,28 +626,28 @@ def desktop(theme, wide=False):
             y += 6
         if key:
             def label():
-                p.text(52, y + 30, key, BOLD, 26, c[colour])
+                p.text(52, y + 33, key, BOLD, 28, c[colour])
             appear(p, 4.8 + count * 0.05, label)
         x = 208
         for name, slug in items:
-            w = 58 + REGULAR.width(name, 26)
+            w = 52 + REGULAR.width(name, 28)
             start = len(p.body)
-            p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="42" rx="12" fill="{c["desk"]}"/>'
-                  f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="42" rx="12" '
+            p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="46" rx="12" fill="{c["desk"]}"/>'
+                  f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="46" rx="12" '
                   f'fill="none" stroke="{c[colour]}" stroke-width="2" '
                   f'style="animation-delay:{BOOT + (6.5 + count * 0.12) * PACE:.2f}s"/>')
-            p.icon(slug, x + 12, y + 8, 26, c[colour])
-            p.text(x + 45, y + 30, name, REGULAR, 26, c["text"])
+            p.icon(slug, x + 9, y + 9, 28, c[colour])
+            p.text(x + 43, y + 33, name, REGULAR, 28, c["text"])
             p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + (4.8 + count * 0.05) * PACE:.2f}s">',
                               *p.body[start:], "</g>"]
-            x += w + 8
+            x += w + 6
             count += 1
-        assert x - 8 <= 860, f"skill row at {y} is too wide"
-        y += 48
+        assert x - 6 <= 860, f"skill row at {y} is too wide"
+        y += 54
 
     # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
     split = len(p.body)
-    p.add(f'<g transform="translate(0 {138 if wide else 210})">')
+    p.add(f'<g transform="translate(0 {138 if wide else 210 + GROW})">')
     top, horizon, bottom = 1336, 1486, 1596
     sky = top + (6 if wide else 0)
     p.add(f'<clipPath id="wall"><rect x="20" y="{sky}" width="860" height="{bottom - sky}" rx="12"/>'
@@ -744,7 +745,8 @@ def desktop(theme, wide=False):
     cuts.append(len(p.body))
     # The windows open one after another, the way a tiling desktop fills up.
     # Projects and contact: a third row when wide, stacked at the foot when tall.
-    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1862, 860), (20, 1862 + tail + 16, 860))
+    foot = 976 + GROW if wide else 1862 + 2 * GROW
+    spots = ((20, foot, 640), (676, foot, 860)) if wide else ((20, foot, 860), (20, foot + tail + 16, 860))
     extra = []
     for draw, spot in zip((projects_window, contact_window), spots):
         start = len(p.body)
@@ -754,8 +756,8 @@ def desktop(theme, wide=False):
     parts = [p.body[a:b] for a, b in zip(cuts, cuts[1:])]
     if wide:
         # Skills and the horizon move into a second column, level with the first.
-        skills = ['<g transform="translate(656 -880)">', *p.body[cuts[3]:split], "</g></g>"]
-        horizon_part = ['<g transform="translate(656 -814)"><g transform="translate(0 40)">',
+        skills = [f'<g transform="translate(656 {-880 - GROW})">', *p.body[cuts[3]:split], "</g></g>"]
+        horizon_part = [f'<g transform="translate(656 {GROW - 814})"><g transform="translate(0 40)">',
                         *p.body[split:cuts[4]], "</g>"]
         parts = [*parts[:3], skills, horizon_part]
     parts += extra
@@ -1041,7 +1043,8 @@ def card_label(title, url, action):
 def link_card(theme, wide, entry, start):
     """Half a row: a window that says what it opens, or that it is coming."""
     name, command, title, url, action, shape = entry
-    width, height = (WIDE_W // 2, 252) if wide else (W // 2, 252)
+    gap = 15   # see-through, on the side that faces the other window
+    width, height = (WIDE_W // 2 - gap, 252) if wide else (W // 2 - gap, 252)
     p, reveal = terminal(width, height, theme, command, start)
     c = p.c
     colour = c["green" if shape == "page" else "aqua"]
@@ -1075,7 +1078,11 @@ def link_card(theme, wide, entry, start):
         p.text(158, 146, title, BOLD, 34, colour)
         p.text(158, 188, action if url else "coming soon", REGULAR, 28, c["text"])
     reveal(0, body)
-    return finish(p, start, card_label(title, url, action))
+    # The halves stay exactly half each, so the outer edges line up with the other pictures.
+    left = -gap if name == "portfolio" else 0
+    return finish(p, start, card_label(title, url, action)).replace(
+        f'width="{width}" height="{height}" viewBox="0 0 {width} {height}"',
+        f'width="{width + gap}" height="{height}" viewBox="{left} 0 {width + gap} {height}"', 1)
 
 
 def update_links(text, tag):

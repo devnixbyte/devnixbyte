@@ -1,10 +1,10 @@
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/linux-desktop-0d84a01a-tall-dark.svg">
-  <img src="assets/linux-desktop-0d84a01a-dark.svg" width="100%" alt="A Linux desktop. Devender Singh. Into DevOps, Linux, AI engineering and open source. Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. Terminal: Ghostty. Skills. Languages: Python, C++, JavaScript, Bash, Lua, Nix. Web: HTML, CSS, React, Node.js. Database: MySQL. DevOps: Docker, AWS, Vercel. Systems: Linux, Arch Linux, NixOS, BSD, macOS, Windows, systemd, pacman. Editors: Vim, Neovim, VS Code, Helix, Zed. Tools: Git, GitHub, GitHub Actions. Projects: mcu-explorer, A map of how every Marvel film and series connects. More in the pipeline. Email: devenix7@gmail.com. LinkedIn: https://www.linkedin.com/in/devnix/">
+  <source media="(max-width: 700px)" srcset="assets/linux-desktop-32447f61-tall-dark.svg">
+  <img src="assets/linux-desktop-32447f61-dark.svg" width="100%" alt="A Linux desktop. Devender Singh. Into DevOps, Linux, AI engineering and open source. Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. Terminal: Ghostty. Skills. Languages: Python, C++, JavaScript, Bash, Lua, Nix. Web: HTML, CSS, React, Node.js. Database: MySQL. DevOps: Docker, AWS, Vercel. Systems: Linux, Arch Linux, NixOS, BSD, macOS, Windows, systemd, pacman. Editors: Vim, Neovim, VS Code, Helix, Zed. Tools: Git, GitHub, GitHub Actions. Projects: mcu-explorer, A map of how every Marvel film and series connects. More in the pipeline. Email: devenix7@gmail.com. LinkedIn: https://www.linkedin.com/in/devnix/">
 </picture>
 
 <!-- resume:start -->
-<p><picture><source media="(max-width: 700px)" srcset="assets/resume-3de118f1-tall-dark.svg"><img src="assets/resume-3de118f1-dark.svg" width="50%" alt="Resume: coming soon."></picture><picture><source media="(max-width: 700px)" srcset="assets/portfolio-3de118f1-tall-dark.svg"><img src="assets/portfolio-3de118f1-dark.svg" width="50%" alt="Portfolio: coming soon."></picture></p>
+<p><picture><source media="(max-width: 700px)" srcset="assets/resume-bb123f1d-tall-dark.svg"><img src="assets/resume-bb123f1d-dark.svg" width="50%" alt="Resume: coming soon."></picture><picture><source media="(max-width: 700px)" srcset="assets/portfolio-bb123f1d-tall-dark.svg"><img src="assets/portfolio-bb123f1d-dark.svg" width="50%" alt="Portfolio: coming soon."></picture></p>
 <!-- resume:end -->
 
 <picture>
