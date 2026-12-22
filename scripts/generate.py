@@ -208,12 +208,20 @@ def projects_window(p, x, y, w, h):
         card(p, x + 20, top, w - 40, 122, "yellow", 7.0 + n * 0.2, one)
 
     def more():
-        # The build is still running: there is more on the way.
+        # A small server rack with blinking lights: more is on the way.
         top = y + 70 + len(projects) * 134
         cx, cy = x + 70, top + 61
-        p.add(f'<circle cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["line"]}" stroke-width="8"/>'
-              f'<circle class="spin" cx="{cx}" cy="{cy}" r="27" fill="none" stroke="{p.c["yellow"]}" '
-              f'stroke-width="8" stroke-linecap="round" stroke-dasharray="50 120"/>')
+        c = p.c
+        for unit in range(3):
+            row = cy - 32 + unit * 23
+            p.add(f'<rect x="{cx - 32}" y="{row}" width="64" height="19" rx="4" fill="{c["win"]}" '
+                  f'stroke="{c["aqua"]}" stroke-width="3"/>')
+            for k in range(3):
+                p.add(f'<circle class="led" cx="{cx - 21 + k * 11}" cy="{row + 9.5}" r="3.5" '
+                      f'fill="{c["yellow" if k == 2 else "green"]}" style="animation-duration:'
+                      f'{0.6 + (unit * 3 + k) % 4 * 0.3:.1f}s;animation-delay:{k * 0.1:.1f}s"/>')
+            p.add(f'<path d="M{cx + 10} {row + 9.5}h13" stroke="{c["aqua"]}" stroke-width="3" '
+                  'stroke-linecap="round"/>')
         p.text(x + 120, top + 54, "in the pipeline", BOLD, 32, p.c["yellow"])
         p.text(x + 120, top + 92, "More projects on the way", REGULAR, 26, p.c["text"])
     if projects:
