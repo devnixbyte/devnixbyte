@@ -928,7 +928,7 @@ def stats_label():
     data, _ = load_contributions()
     mix = ", ".join(f"{name} {share}" for name, share, _ in language_shares(data))
     return (f"GitHub stats: {data['commits']} commits this year, {data['repos']} public repos, "
-            f"{data['pulls']} pull requests, {data['followers']} followers. Languages: {mix}.")
+            f"{data['followers']} followers. Languages: {mix}.")
 
 
 def language_shares(data):
@@ -938,14 +938,14 @@ def language_shares(data):
 
 
 def stats(theme, wide, start):
-    """Four numbers and the language mix, in a terminal window."""
+    """Three numbers and the language mix, in a terminal window."""
     data, _ = load_contributions()
-    width, height = (WIDE_W, 420) if wide else (W, 660)
+    width, height = (WIDE_W, 420) if wide else (W, 512)
     p, reveal = terminal(width, height, theme, "gh stats", start)
     c = p.c
-    numbers = (("commits this year", "commits", "green"), ("public repos", "repos", "aqua"),
-               ("pull requests", "pulls", "orange"), ("followers", "followers", "purple"))
-    per_row = 4 if wide else 2
+    numbers = (("commits this year" if wide else "commits", "commits", "green"), ("public repos", "repos", "aqua"),
+               ("followers", "followers", "purple"))
+    per_row = 3
     box = (width - 104 - (per_row - 1) * 20) / per_row
     for i, (label, key, colour) in enumerate(numbers):
         x, y = 52 + (i % per_row) * (box + 20), 100 + (i // per_row) * 148
@@ -959,7 +959,7 @@ def stats(theme, wide, start):
 
     shares = language_shares(data)
     colours = ("green", "yellow", "aqua", "orange", "purple")
-    top = 276 if wide else 424
+    top = 276
 
     def languages():
         p.text(52, top, "languages in my repos", MEDIUM, 26, c["soft"])
