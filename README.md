@@ -1,10 +1,10 @@
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/linux-desktop-f2bc5080-tall-dark.svg">
-  <img src="assets/linux-desktop-f2bc5080-dark.svg" width="100%" alt="A Linux desktop. Devender Singh. Into DevOps, Linux, AI engineering and open source. Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. Terminal: Ghostty. Skills. Languages: Python, C++, JavaScript, Bash, Lua, Nix. Web: HTML, CSS, React, Node.js. Database: MySQL. DevOps: Docker, AWS, Vercel. Systems: Linux, Arch Linux, NixOS, BSD, macOS, Windows, systemd, pacman. Editors: Vim, Neovim, VS Code, Helix. Tools: Git, GitHub, GitHub Actions. Projects: mcu-explorer, A map of how every Marvel film and series connects. More in the pipeline. Email: devenix@gmail.com.">
+  <source media="(max-width: 700px)" srcset="assets/linux-desktop-73c5cd61-tall-dark.svg">
+  <img src="assets/linux-desktop-73c5cd61-dark.svg" width="100%" alt="A Linux desktop. Devender Singh. Into DevOps, Linux, AI engineering and open source. Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. Terminal: Ghostty. Skills. Languages: Python, C++, JavaScript, Bash, Lua, Nix. Web: HTML, CSS, React, Node.js. Database: MySQL. DevOps: Docker, AWS, Vercel. Systems: Linux, Arch Linux, NixOS, BSD, macOS, Windows, systemd, pacman. Editors: Vim, Neovim, VS Code, Helix. Tools: Git, GitHub, GitHub Actions. Projects: mcu-explorer, A map of how every Marvel film and series connects. More in the pipeline. Email: devenix7@gmail.com.">
 </picture>
 
 <p align="center">
-  <a href="mailto:devenix@gmail.com">Email</a>
+  <a href="mailto:devenix7@gmail.com">Email</a>
 </p>
 
 <!-- projects:start -->

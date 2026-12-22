@@ -242,7 +242,7 @@ def window(p, x, y, w, h, active=False):
 
 # Seconds the boot screen takes before the desktop's own animations begin.
 BOOT = 4.2
-EMAIL = "devenix@gmail.com"
+EMAIL = "devenix7@gmail.com"
 PACE = 0.5    # below 1 plays the reveals faster
 
 
