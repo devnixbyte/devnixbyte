@@ -1,59 +1,24 @@
-```console
-$ ssh devnixbyte@github.com
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/nameplate-dark.svg">
+  <img src="assets/nameplate-light.svg" width="100%" alt="Devender Singh. Looking for DevOps and Linux engineer roles. Delhi, India. Final-year CSE (Data Science) student, graduating mid-2027.">
+</picture>
 
-  Devender Singh
-  Looking for: DevOps / Linux engineer work
-  Based in:    Delhi, India
+**[mcu-explorer](https://github.com/devnixbyte/mcu-explorer)** is an explorer for Marvel films and series. A nightly GitHub Actions job syncs the data, runs 154 tests and is meant to open a pull request for review.
 
-$ systemctl status devender
-● devender.service - Final-year CSE student who runs Linux
-     Loaded: loaded (/etc/systemd/system/devender.service)
-     Active: active (running), graduating mid-2027
-     Status: "Fixing a pipeline I broke. Details below."
-```
-
-I run CachyOS as my daily system. When something on it breaks, I'm also the support team.
-
-### `$ ls ~/projects`
-
-**[mcu-explorer](https://github.com/devnixbyte/mcu-explorer)**: an explorer for Marvel films and series. A GitHub Actions job syncs the data every night, runs 154 tests, and opens a pull request so a person checks the changes before they go in.
-
-### `$ journalctl -p err`
-
-```console
-Dec 09 refresh-data: Actions is not permitted to create or
-                     approve pull requests.
-Dec 18 refresh-data: expected 'yfnsm-season-2' to be
-                     'avengers-doomsday'
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/incident-dark.svg">
+  <img src="assets/incident-light.svg" width="100%" alt="13 failed nightly runs of mcu-explorer, 9 to 21 December 2026, shown as 13 status lights. Runs 1 to 9, 9 to 17 December: pull request blocked. Runs 10 to 13, 18 to 21 December: tests broke. Not fixed yet.">
+</picture>
 
 <details>
-<summary><b>One nightly job, two failures, 13 red runs</b></summary>
-<br>
+<summary>Postmortem</summary>
 
-**9 to 17 December.** The sync worked, the tests passed and the branch was pushed. Then GitHub refused to open the pull request, because the repo setting that lets Actions create one was off.
+**What happened.** 13 nightly runs failed, 9 to 21 December 2026.
 
-**18 to 21 December.** *Avengers: Doomsday* came out. The sync correctly marked it as released, and five tests that expected it to be upcoming failed. The code was fine. The tests were reading live data.
+**Cause.** Runs 1 to 9: GitHub Actions was not allowed to open pull requests, because the repo setting was off. Runs 10 to 13: Avengers: Doomsday was released, and five tests that read live data broke.
 
-**The fix.** Turn on the setting, and give the tests a frozen copy of the data so a release date can't break them.
-
-**What I took from it.** The second bug was hiding behind the first. And a nightly job that fails quietly for 13 days needs an alert, not just a red icon.
-
-**Status:** cause found, fix in progress.
+**Fix.** Turn on the setting and freeze the test data. As of 22 December, neither is done.
 
 </details>
 
-### `$ cat /etc/devender.conf`
-
-```ini
-[daily]
-os       = CachyOS (Arch-based)
-init     = systemd
-packages = pacman
-ci       = GitHub Actions
-vcs      = git
-```
-
-### `$ whoami --contact`
-
-[YOUR_EMAIL](mailto:YOUR_EMAIL) · [LinkedIn](YOUR_LINKEDIN_URL)
+I run CachyOS (Arch-based) every day. I work with Linux, systemd, pacman, git and GitHub Actions.
