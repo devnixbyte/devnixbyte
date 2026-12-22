@@ -24,7 +24,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 2246                  # tall layout, for phones
+W = 900                           # tall layout, for phones; its height varies
 WIDE_W, WIDE_H = 1556, 1208        # two columns, for everything else
 
 THEMES = {
@@ -169,7 +169,7 @@ def load_projects():
 def projects_height():
     """A card for each project shown, then a line saying more are coming."""
     shown = min(len(load_projects()), SHOWN)
-    return 210 + 134 * shown
+    return 210 + 134 * max(shown, 1)   # never less than the two contact cards
 
 
 def wrap(text, width, lines=2):
@@ -195,7 +195,7 @@ def projects_window(p, x, y, w, h):
         p.text(x + 120, y + 166, "More projects on the way", REGULAR, 30, p.c["text"])
 
     if not projects:
-        card(p, x + 20, y + 70, w - 40, 122, "yellow", 7.0, empty)
+        card(p, x + 20, y + 70, w - 40, h - 88, "yellow", 7.0, empty)
     for n, entry in enumerate(projects):
         top = y + 70 + n * 134
 
@@ -223,15 +223,20 @@ def contact_window(p, x, y, w, h):
     window(p, x, y, w, h)
     prompt(p, x + 32, y + 48, "contact", 7.4)
 
-    y_mid = y + (h - 210) / 2
-
-    def entry():
-        p.add(f'<g transform="translate({x + 46} {y_mid + 107}) scale(2)">')
+    def email():
+        p.add(f'<g transform="translate({x + 46} {y + 107}) scale(2)">')
         icon_line(p, "M3 5H21V19H3ZM3 6L12 13L21 6", 0, 0, "orange")
         p.add("</g>")
-        p.text(x + 118, y_mid + 124, "email", BOLD, 30, p.c["orange"])
-        p.text(x + 118, y_mid + 166, EMAIL, REGULAR, 40, p.c["text"])
-    card(p, x + 20, y + 70, w - 40, h - 88, "orange", 8.0, entry)
+        p.text(x + 118, y + 124, "email", BOLD, 30, p.c["orange"])
+        p.text(x + 118, y + 166, EMAIL, REGULAR, 40, p.c["text"])
+    card(p, x + 20, y + 70, w - 40, 122, "orange", 8.0, email)
+
+    def linkedin():
+        p.add(f'<rect x="{x + 46}" y="{y + 240}" width="50" height="50" rx="9" fill="{p.c["blue"]}"/>')
+        p.text(x + 71, y + 276, "in", BOLD, 32, p.c["on"], "middle")
+        p.text(x + 118, y + 258, "linkedin", BOLD, 30, p.c["blue"])
+        p.text(x + 118, y + 300, LINKEDIN.split("linkedin.com/")[1].strip("/"), REGULAR, 34, p.c["text"])
+    card(p, x + 20, y + 204, w - 40, 122, "blue", 8.2, linkedin)
 
 
 def window(p, x, y, w, h, active=False):
@@ -243,6 +248,7 @@ def window(p, x, y, w, h, active=False):
 # Seconds the boot screen takes before the desktop's own animations begin.
 BOOT = 4.2
 EMAIL = "devenix7@gmail.com"
+LINKEDIN = "https://www.linkedin.com/in/devnix/"
 PACE = 0.5    # below 1 plays the reveals faster
 
 
@@ -352,7 +358,7 @@ def projects_label():
 def desktop(theme, wide=False):
     tail = projects_height()
     p = (Panel(WIDE_W, WIDE_H + tail - 210, theme) if wide
-         else Panel(W, H + tail - 210, theme))
+         else Panel(W, 1790 + 2 * tail + 16 + 20, theme))
     c = p.c
 
     left = 640 if wide else 860   # width of whoami and fetch
@@ -757,7 +763,7 @@ def desktop(theme, wide=False):
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
                  "React, MySQL. Cloud: Docker, AWS, Vercel. Systems: Linux, Arch, Windows, macOS, NixOS, BSD, systemd, pacman. Editors: Vim, "
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions. "
-                 f"{projects_label()} Email: {EMAIL}.")
+                 f"{projects_label()} Email: {EMAIL}. LinkedIn: {LINKEDIN}")
 
 
 def update_readme(tag):
