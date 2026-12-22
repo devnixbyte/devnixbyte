@@ -28,11 +28,11 @@ W = 900                           # tall layout, for phones; its height varies
 WIDE_W, WIDE_H = 1556, 1208        # two columns, for everything else
 
 THEMES = {
-    "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
-                 soft="#9DA9A0", sky="#343F44", orb="#DBBC7F", far="#3D484D",
-                 mid="#425047", near="#232A2E", green="#A7C080", aqua="#83C092",
+    "dark": dict(desk="#1E2326", win="#272E33", line="#414B50", text="#D3C6AA",
+                 soft="#9DA9A0", sky="#2E383C", orb="#DBBC7F", far="#3D484D",
+                 mid="#425047", near="#1E2326", green="#A7C080", aqua="#83C092",
                  blue="#7FBBB3", purple="#D699B6", red="#E67E80",
-                 yellow="#DBBC7F", orange="#E69875", key="#A7C080", on="#232A2E",
+                 yellow="#DBBC7F", orange="#E69875", key="#A7C080", on="#1E2326",
                  spark="#DBBC7F",),
     "light": dict(desk="#E6E2CC", win="#FDF6E3", line="#BDC3AF", text="#4F5B62",
                   soft="#5C6A72", sky="#F4F0D9", orb="#DFA000", far="#E0DCC7",
