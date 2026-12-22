@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the profile panels in assets/: an Everforest landscape in two parts.
+"""Draw assets/: an Everforest Linux desktop, one screen with three tiled windows.
 
     pip install fonttools uharfbuzz
     python3 scripts/generate.py
@@ -20,26 +20,26 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W = 900
-LEFT = 64
+W, H = 900, 820
 
-# far, mid and near are the three layers of the forest, back to front.
 THEMES = {
-    "dark": dict(sky="#2D353B", text="#D3C6AA", soft="#9DA9A0", orb="#DBBC7F",
-                 far="#3D484D", mid="#425047", near="#232A2E", spark="#A7C080",
-                 green="#A7C080", aqua="#83C092", blue="#7FBBB3",
-                 yellow="#DBBC7F", orange="#E69875"),
-    "light": dict(sky="#FDF6E3", text="#4F5B62", soft="#5C6A72", orb="#DFA000",
-                  far="#E6E2CC", mid="#BDC9A0", near="#829181", spark="#F57D26",
-                  green="#8DA101", aqua="#35A77C", blue="#3A94C5",
-                  yellow="#DFA000", orange="#F57D26"),
+    "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
+                 soft="#9DA9A0", sky="#343F44", orb="#DBBC7F", far="#3D484D",
+                 mid="#425047", near="#232A2E", green="#A7C080", aqua="#83C092",
+                 blue="#7FBBB3", purple="#D699B6", red="#E67E80",
+                 yellow="#DBBC7F", orange="#E69875", key="#A7C080", on="#232A2E"),
+    "light": dict(desk="#E6E2CC", win="#FDF6E3", line="#BDC3AF", text="#4F5B62",
+                  soft="#5C6A72", sky="#F4F0D9", orb="#DFA000", far="#E0DCC7",
+                  mid="#BDC9A0", near="#829181", green="#8DA101", aqua="#35A77C",
+                  blue="#3A94C5", purple="#DF69BA", red="#F85552",
+                  yellow="#DFA000", orange="#F57D26", key="#5F6E00", on="#FDF6E3"),
 }
 
 
 class Font:
     def __init__(self, key, weight):
         self.key = key
-        tt = instantiateVariableFont(TTFont(ROOT / "fonts" / "Outfit-Variable.ttf"),
+        tt = instantiateVariableFont(TTFont(ROOT / "fonts" / "JetBrainsMono-Variable.ttf"),
                                      {"wght": weight})
         data = io.BytesIO()
         tt.save(data)
@@ -65,8 +65,8 @@ class Font:
         return pen.getCommands()
 
 
-BOLD = Font("b", 700)
-MEDIUM = Font("m", 500)
+BOLD = Font("b", 800)
+MEDIUM = Font("m", 600)
 REGULAR = Font("r", 400)
 
 
@@ -75,7 +75,7 @@ class Panel:
         self.h = height
         self.c = THEMES[theme]
         self.defs = {}
-        self.body = [f'<rect width="{W}" height="{height}" fill="{self.c["sky"]}"/>']
+        self.body = [f'<rect width="{W}" height="{height}" fill="{self.c["desk"]}"/>']
         self.style = ""
 
     def add(self, markup):
@@ -96,10 +96,6 @@ class Panel:
             pen += pos.x_advance
         self.add(f'<g fill="{fill}" transform="translate({x:.1f} {y:.1f}) '
                  f'scale({s:.5f} {-s:.5f})">{"".join(uses)}</g>')
-
-    def ridge(self, fill, start, curves):
-        """A hill from the left edge to the right, filled down to the bottom."""
-        self.add(f'<path d="M0 {start}{curves}V{self.h}H0Z" fill="{fill}"/>')
 
     def pine(self, x, base, height, fill):
         half, top = height * .23, base - height
@@ -122,68 +118,86 @@ class Panel:
 
     def svg(self, label):
         defs = "".join(f'<path id="{k}" d="{d}"/>' for k, d in self.defs.items())
-        style = f"<style>{self.style}</style>" if self.style else ""
-        clip = f'<clipPath id="card"><rect width="{W}" height="{self.h}" rx="18"/></clipPath>'
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{self.h}" '
                 f'viewBox="0 0 {W} {self.h}" role="img" aria-label="{escape(label)}">'
-                f'{style}<defs>{clip}{defs}</defs>'
-                f'<g clip-path="url(#card)">{"".join(self.body)}</g></svg>\n')
+                f'<style>{self.style}</style><defs>{defs}</defs>'
+                f'<clipPath id="screen"><rect width="{W}" height="{self.h}" rx="18"/></clipPath>'
+                f'<g clip-path="url(#screen)">{"".join(self.body)}</g></svg>\n')
 
 
-def hero(theme):
-    p = Panel(580, theme)
+def window(p, x, y, w, h, active=False):
     c = p.c
-    # Moon at night, low sun in the morning. It sets behind the far ridge.
-    p.add(f'<circle cx="742" cy="342" r="46" fill="{c["orb"]}"/>')
+    p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{c["win"]}" '
+          f'stroke="{c["green"] if active else c["line"]}" stroke-width="3"/>')
 
-    size = min(124, 124 * (W - 2 * LEFT) / BOLD.width("Devender Singh", 124))
-    p.text(LEFT - 4, 160, "Devender Singh", BOLD, size, c["text"])
-    p.text(LEFT, 222, "Looking for DevOps / Linux engineer roles", MEDIUM, 36, c["text"])
-    p.text(LEFT, 280, "Final-year CSE, Data Science", REGULAR, 28, c["soft"])
-    p.text(LEFT, 318, "Graduating mid-2027, Delhi, India", REGULAR, 28, c["soft"])
 
-    p.ridge(c["far"], 430, "C150 370 270 380 400 420S620 340 720 370S850 410 900 390")
-    p.ridge(c["mid"], 480, "C130 450 230 430 360 466S600 500 700 456S840 430 900 440")
-    p.grove(4, 30, 260, 474, 40, 82, 30, c["mid"])
-    p.grove(9, 640, 890, 462, 44, 96, 30, c["mid"])
-    p.ridge(c["near"], 530, "C160 500 300 560 470 550S760 500 900 525")
-    p.grove(2, 0, 190, 548, 60, 150, 34, c["near"])
-    p.grove(7, 740, 905, 548, 56, 136, 34, c["near"])
+def prompt(p, x, y, command):
+    p.text(x, y, "~ $", MEDIUM, 26, p.c["key"])
+    if command:
+        p.text(x + MEDIUM.width("~ $ ", 26), y, command, REGULAR, 26, p.c["soft"])
 
-    # One firefly, or one falling leaf by day. The only thing that moves.
-    p.add(f'<circle class="blink" cx="330" cy="478" r="6" fill="{c["spark"]}"/>')
-    p.style = (".blink{animation:b 3.6s ease-in-out infinite}"
-               "@keyframes b{0%,45%,100%{opacity:1}72%{opacity:.1}}"
+
+def desktop(theme):
+    p = Panel(H, theme)
+    c = p.c
+
+    # Top bar: workspaces, host, place.
+    window(p, 20, 20, 860, 60)
+    for i in range(5):
+        x = 34 + i * 46
+        if i == 0:
+            p.add(f'<rect x="{x}" y="31" width="40" height="38" rx="8" fill="{c["green"]}"/>')
+        p.text(x + 20, 59, str(i + 1), MEDIUM, 26, c["on"] if i == 0 else c["soft"], "middle")
+    p.text(W / 2, 59, "devnixbyte", MEDIUM, 26, c["text"], "middle")
+    p.text(860, 59, "Delhi, India", REGULAR, 26, c["soft"], "end")
+
+    # Window 1: who.
+    window(p, 20, 96, 860, 320, active=True)
+    prompt(p, 52, 148, "whoami")
+    p.text(50, 252, "Devender Singh", BOLD, 86, c["text"])
+    p.text(52, 316, "Looking for DevOps / Linux engineer roles", MEDIUM, 30, c["text"])
+    p.text(52, 374, "Final-year CSE, Data Science. Graduating mid-2027", REGULAR, 26, c["soft"])
+
+    # Window 2: the machine.
+    window(p, 20, 432, 540, 368)
+    prompt(p, 52, 484, "fetch")
+    rows = (("os", "CachyOS (Arch-based)"), ("init", "systemd"), ("packages", "pacman"),
+            ("vcs", "git"), ("ci", "GitHub Actions"))
+    for i, (key, value) in enumerate(rows):
+        y = 536 + i * 40
+        p.text(52, y, key, BOLD, 26, c["key"])
+        p.text(204, y, value, REGULAR, 26, c["text"])
+    for i, name in enumerate(("red", "orange", "yellow", "green", "aqua", "blue", "purple")):
+        p.add(f'<rect x="{204 + i * 44}" y="720" width="36" height="22" rx="4" fill="{c[name]}"/>')
+    prompt(p, 52, 776, "")
+    p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="754" width="15" '
+          f'height="28" fill="{c["text"]}"/>')
+
+    # Window 3: the wallpaper.
+    p.add('<clipPath id="wall"><rect x="576" y="432" width="304" height="368" rx="12"/></clipPath>'
+          '<g clip-path="url(#wall)">'
+          f'<rect x="576" y="432" width="304" height="368" fill="{c["sky"]}"/>'
+          f'<circle cx="800" cy="520" r="34" fill="{c["orb"]}"/>'
+          f'<path d="M576 640C640 590 700 600 750 630S840 590 880 600V800H576Z" fill="{c["far"]}"/>'
+          f'<path d="M576 690C650 650 710 660 770 690S850 670 880 660V800H576Z" fill="{c["mid"]}"/>')
+    p.grove(4, 590, 700, 690, 46, 96, 28, c["mid"])
+    p.grove(9, 790, 880, 678, 40, 88, 28, c["mid"])
+    p.add(f'<path d="M576 760C660 735 740 790 880 745V800H576Z" fill="{c["near"]}"/>')
+    p.grove(2, 584, 680, 776, 70, 160, 34, c["near"])
+    p.grove(7, 806, 884, 772, 60, 130, 34, c["near"])
+    p.add(f'</g><rect x="576" y="432" width="304" height="368" rx="12" fill="none" '
+          f'stroke="{c["line"]}" stroke-width="3"/>')
+
+    p.style = (".blink{animation:b 1.8s steps(1) infinite}"
+               "@keyframes b{50%{opacity:0}}"
                "@media (prefers-reduced-motion:reduce){.blink{animation:none}}")
-    return p.svg("Devender Singh. Looking for DevOps and Linux engineer roles. "
-                 "Final-year CSE (Data Science) student, graduating mid-2027. "
-                 "Delhi, India.")
+    return p.svg("A Linux desktop. Devender Singh, Delhi, India. Looking for DevOps and "
+                 "Linux engineer roles. Final-year CSE (Data Science) student, graduating "
+                 "mid-2027. OS: CachyOS (Arch-based). Init: systemd. Packages: pacman. "
+                 "Version control: git. CI: GitHub Actions.")
 
 
-def tools(theme):
-    p = Panel(270, theme)
-    c = p.c
-    p.text(W / 2, 76, "CachyOS (Arch-based), every day", MEDIUM, 34, c["text"], "middle")
-
-    items = (("Linux", "green"), ("systemd", "aqua"), ("pacman", "blue"),
-             ("git", "orange"), ("GitHub Actions", "yellow"))
-    gap = 50
-    widths = [REGULAR.width(n, 28) for n, _ in items]
-    x = (W - sum(widths) - gap * (len(items) - 1)) / 2
-    for (name, colour), w in zip(items, widths):
-        p.add(f'<rect x="{x:.1f}" y="112" width="{w:.1f}" height="5" rx="2.5" fill="{c[colour]}"/>')
-        p.text(x, 156, name, REGULAR, 28, c["text"])
-        x += w + gap
-
-    # The forest floor closes the page.
-    p.ridge(c["far"], 222, "C160 190 300 196 450 222S750 190 900 206")
-    p.grove(5, 20, 880, 244, 22, 46, 38, c["mid"])
-    p.ridge(c["near"], 244, "C220 230 380 262 560 248S800 232 900 244")
-    return p.svg("Daily system: CachyOS (Arch-based). Tools: Linux, systemd, pacman, "
-                 "git, GitHub Actions.")
-
-
-PANELS = {"hero": hero, "tools": tools}
+PANELS = {"desktop": desktop}
 
 
 def main():
