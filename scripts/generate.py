@@ -20,7 +20,8 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 1794
+W, H = 900, 1794                  # tall layout, for phones
+WIDE_W, WIDE_H = 1776, 980        # two columns, for everything else
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -73,11 +74,11 @@ REGULAR = Font("r", 400)
 
 
 class Panel:
-    def __init__(self, height, theme):
-        self.h = height
+    def __init__(self, width, height, theme):
+        self.w, self.h = width, height
         self.c = THEMES[theme]
         self.defs = {}
-        self.body = [f'<rect width="{W}" height="{height}" fill="{self.c["desk"]}"/>']
+        self.body = [f'<rect width="{width}" height="{height}" fill="{self.c["desk"]}"/>']
         self.style = ""
 
     def add(self, markup):
@@ -110,10 +111,10 @@ class Panel:
 
     def svg(self, label):
         defs = "".join(f'<path id="{k}" d="{d}"/>' for k, d in self.defs.items())
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{self.h}" '
-                f'viewBox="0 0 {W} {self.h}" role="img" aria-label="{escape(label)}">'
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
+                f'viewBox="0 0 {self.w} {self.h}" role="img" aria-label="{escape(label)}">'
                 f'<style>{self.style}</style><defs>{defs}</defs>'
-                f'<clipPath id="screen"><rect width="{W}" height="{self.h}" rx="18"/></clipPath>'
+                f'<clipPath id="screen"><rect width="{self.w}" height="{self.h}" rx="18"/></clipPath>'
                 f'<g clip-path="url(#screen)">{"".join(self.body)}</g></svg>\n')
 
 
@@ -167,9 +168,10 @@ def boot_screen(p):
     It is invisible unless animation runs, so a still image shows the desktop.
     """
     c = p.c
-    p.add(f'<g class="boot"><rect width="{W}" height="{p.h}" fill="{c["desk"]}"/>')
+    p.add(f'<g class="boot"><rect width="{p.w}" height="{p.h}" fill="{c["desk"]}"/>')
     units = ("Mounted /home/devnixbyte", "Started whoami.service", "Started fetch.service",
              "Loaded skills.target", "Started horizon.service", "Reached target desktop")
+    p.add(f'<g transform="translate({(p.w - W) // 2} 0)">')
     for n, unit in enumerate(units):
         start = len(p.body)
         y = 320 + n * 50
@@ -179,12 +181,12 @@ def boot_screen(p):
         p.text(296, y, unit, REGULAR, 26, c["text"])
         p.body[start:] = [f'<g class="log" style="animation-delay:{0.15 + n * 0.27:.2f}s">',
                           *p.body[start:], "</g>"]
-    p.add("</g>")
-    p.add(f'<rect class="beam" x="0" y="448" width="{W}" height="4" fill="{c["text"]}"/>')
+    p.add("</g></g>")
+    p.add(f'<rect class="beam" x="0" y="448" width="{p.w}" height="4" fill="{c["text"]}"/>')
 
 
-def desktop(theme):
-    p = Panel(H, theme)
+def desktop(theme, wide=False):
+    p = Panel(WIDE_W, WIDE_H, theme) if wide else Panel(W, H, theme)
     c = p.c
 
     cuts = [len(p.body)]
@@ -192,16 +194,16 @@ def desktop(theme):
     def capsule(x, y, w, h, fill):
         p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{h / 2}" fill="{fill}"/>')
 
-    capsule(20, 20, 860, 60, c["win"])
+    capsule(20, 20, p.w - 40, 60, c["win"])
     capsule(28, 28, 248, 44, c["desk"])
     capsule(32, 32, 64, 36, c["green"])
     p.text(64, 59, "1", BOLD, 26, c["on"], "middle")
     for i in range(1, 5):
         p.text(84 + i * 42, 59, str(i + 1), MEDIUM, 26, c["soft"], "middle")
-    p.text(W / 2, 59, "devnixbyte", BOLD, 26, c["text"], "middle")
+    p.text(p.w / 2, 59, "devnixbyte", BOLD, 26, c["text"], "middle")
     w = REGULAR.width("Delhi, India", 26) + 44
-    capsule(872 - w, 28, w, 44, c["desk"])
-    p.text(872 - w / 2, 59, "Delhi, India", REGULAR, 26, c["text"], "middle")
+    capsule(p.w - 28 - w, 28, w, 44, c["desk"])
+    p.text(p.w - 28 - w / 2, 59, "Delhi, India", REGULAR, 26, c["text"], "middle")
 
     cuts.append(len(p.body))
     # Window 1: who.
@@ -350,11 +352,16 @@ def desktop(theme):
         y += 54
 
     # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
+    split = len(p.body)
     p.add('<g transform="translate(0 138)">')
     top, horizon, bottom = 1336, 1486, 1596
-    p.add(f'<clipPath id="wall"><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12"/>'
+    sky = top - (66 if wide else 0)
+    p.add(f'<clipPath id="wall"><rect x="20" y="{sky}" width="860" height="{bottom - sky}" rx="12"/>'
           f'</clipPath><g clip-path="url(#wall)">'
-          f'<rect x="20" y="{top}" width="860" height="{bottom - top}" fill="{c["desk"]}"/>')
+          f'<rect x="20" y="{sky}" width="860" height="{bottom - sky}" fill="{c["desk"]}"/>')
+    if wide:
+        for x, y in ((96, 1290), (240, 1318), (382, 1284), (520, 1310), (664, 1288), (810, 1322)):
+            p.add(f'<rect class="twinkle" x="{x}" y="{y}" width="5" height="5" fill="{c["text"]}"/>')
     stars = ((70, 1366), (150, 1420), (214, 1358), (290, 1398), (330, 1352), (566, 1372),
              (620, 1412), (688, 1356), (760, 1394), (838, 1368), (110, 1390), (800, 1430))
     for i, (x, y) in enumerate(stars):
@@ -393,17 +400,24 @@ def desktop(theme):
         p.add(f'<path class="grid" d="M20 {horizon}H880" stroke="{c["purple"]}" stroke-width="2" '
               f'style="transform:translateY({still:.0f}px);animation-delay:-{i * 2.2 / 6:.2f}s"/>')
     p.add(f'<path d="M20 {horizon}H880" stroke="{c["aqua"]}" stroke-width="3"/>')
-    p.add(f'</g><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12" fill="none" '
+    p.add(f'</g><rect x="20" y="{sky}" width="860" height="{bottom - sky}" rx="12" fill="none" '
           f'stroke="{c["line"]}" stroke-width="3"/></g>')
 
     p.add("</g>")
 
     cuts.append(len(p.body))
     # The windows open one after another, the way a tiling desktop fills up.
+    parts = [p.body[a:b] for a, b in zip(cuts, cuts[1:])]
+    if wide:
+        # Skills and the horizon move into a second column, level with the first.
+        skills = ['<g transform="translate(876 -880)">', *p.body[cuts[3]:split], "</g></g>"]
+        horizon_part = ['<g transform="translate(876 -814)"><g transform="translate(0 40)">',
+                        *p.body[split:cuts[4]], "</g>"]
+        parts = [*parts[:3], skills, horizon_part]
     opened = []
-    for n, (a, b) in enumerate(zip(cuts, cuts[1:])):
+    for n, part in enumerate(parts):
         opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.18:.2f}s">',
-                   *p.body[a:b], "</g>"]
+                   *part, "</g>"]
     p.body[cuts[0]:] = opened
 
     boot_screen(p)
@@ -412,7 +426,7 @@ def desktop(theme):
         ".open{transform-box:fill-box;transform-origin:center;"
         "animation:open .55s cubic-bezier(.2,1.25,.4,1) both}"
         "@keyframes open{from{opacity:0;transform:translateY(40px) scale(.9)}}"
-        ".boot{opacity:0;transform-origin:450px 450px;animation:boot 2.7s both}"
+        f".boot{{opacity:0;transform-origin:{p.w // 2}px 450px;animation:boot 2.7s both}}"
         "@keyframes boot{0%,78%{opacity:1;transform:scale(1,1)}"
         "90%{opacity:1;transform:scale(1,.004)}100%{opacity:0;transform:scale(0,.004)}}"
         ".beam{opacity:0;animation:beam 2.7s both}"
@@ -451,7 +465,8 @@ def desktop(theme):
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-7": desktop}
+PANELS = {"linux-desktop-8": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-8-tall": desktop}
 
 
 def main():
