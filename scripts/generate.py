@@ -20,7 +20,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 1740
+W, H = 900, 1794
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -280,13 +280,14 @@ def desktop(theme):
 
     p.add('<g transform="translate(0 40)">')
     # Window 3: skills. An empty key continues the row above.
-    window(p, 20, 936, 860, 468)
+    window(p, 20, 936, 860, 522)
     prompt(p, 52, 988, "skills", 4.3)
     skills = (
         ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
                                 ("JavaScript", "javascript"), ("Bash", "gnubash"))),
         ("", "green", (("Lua", "lua"), ("Nix", "nixos"), ("HTML", "html5"), ("CSS", "css"))),
-        ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"), ("Vercel", "vercel"))),
+        ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"))),
+        ("cloud", "aqua", (("Docker", "docker"), ("AWS", "aws"), ("Vercel", "vercel"))),
         ("systems", "blue", (("Linux", "linux"), ("Arch", "archlinux"), ("Windows", "windows"), ("macOS", "apple"))),
         ("", "blue", (("BSD", "freebsd"), ("systemd", "systemd"), ("pacman", "pacman"))),
         ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"),
@@ -319,7 +320,7 @@ def desktop(theme):
         y += 54
 
     # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
-    p.add('<g transform="translate(0 84)">')
+    p.add('<g transform="translate(0 138)">')
     top, horizon, bottom = 1336, 1486, 1596
     p.add(f'<clipPath id="wall"><rect x="20" y="{top}" width="860" height="{bottom - top}" rx="12"/>'
           f'</clipPath><g clip-path="url(#wall)">'
@@ -396,11 +397,11 @@ def desktop(theme):
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
                  "Terminal: Ghostty. Skills. "
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
-                 "React, MySQL, Vercel. Systems: Linux, Arch, Windows, macOS, BSD, systemd, pacman. Editors: Vim, "
+                 "React, MySQL. Cloud: Docker, AWS, Vercel. Systems: Linux, Arch, Windows, macOS, BSD, systemd, pacman. Editors: Vim, "
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-5": desktop}
+PANELS = {"linux-desktop-6": desktop}
 
 
 def main():
