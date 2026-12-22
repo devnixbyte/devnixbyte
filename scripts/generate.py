@@ -21,7 +21,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 ROOT = Path(__file__).resolve().parent.parent
 
 W, H = 900, 1794                  # tall layout, for phones
-WIDE_W, WIDE_H = 1776, 980        # two columns, for everything else
+WIDE_W, WIDE_H = 1556, 980        # two columns, for everything else
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -189,6 +189,7 @@ def desktop(theme, wide=False):
     p = Panel(WIDE_W, WIDE_H, theme) if wide else Panel(W, H, theme)
     c = p.c
 
+    left = 640 if wide else 860   # width of whoami and fetch
     cuts = [len(p.body)]
     # Top bar: one rounded strip with numbered workspaces, host and place.
     def capsule(x, y, w, h, fill):
@@ -207,15 +208,15 @@ def desktop(theme, wide=False):
 
     cuts.append(len(p.body))
     # Window 1: who.
-    window(p, 20, 96, 860, 240)
+    window(p, 20, 96, left, 240)
     prompt(p, 52, 148, "whoami", 0.3)
     appear(p, 0.9, lambda: p.text(51, 230, "Devender Singh", BOLD, 48, c["text"]))
     appear(p, 1.2, lambda: p.text(52, 296, "Into DevOps, Linux and AI engineering",
-                                  MEDIUM, 30, c["text"]))
+                                  MEDIUM, 26 if wide else 30, c["text"]))
 
     cuts.append(len(p.body))
     # Window 2: fetch.
-    window(p, 20, 352, 860, 608, active=True)
+    window(p, 20, 352, left, 608, active=True)
     prompt(p, 52, 404, "fetch", 1.6)
 
     def logo():
@@ -243,7 +244,8 @@ def desktop(theme, wide=False):
         p.add(f'<path d="M34 712H314L298 732Q294 736 286 736H62Q54 736 50 732Z" '
               f'fill="{c["line"]}"/>')
         box(146, 712, 56, 7, c["desk"], 3)
-    p.add('<g transform="translate(4 100) scale(.88)">')
+    p.add('<g transform="translate(458.3 -201.2) scale(.58)">' if wide
+          else '<g transform="translate(4 100) scale(.88)">')
     appear(p, 2.1, logo)
     p.add("</g>")
 
@@ -260,7 +262,7 @@ def desktop(theme, wide=False):
                                   ("terminal", "terminal", "Ghostty"))),
     )
     delay = 2.2
-    p.add('<g transform="translate(-40 0)">')
+    p.add(f'<g transform="translate({-280 if wide else -40} 0)">')
     for title, colour, top, rows in groups:
         def head():
             w = BOLD.width(title, 26) + 36
@@ -410,8 +412,8 @@ def desktop(theme, wide=False):
     parts = [p.body[a:b] for a, b in zip(cuts, cuts[1:])]
     if wide:
         # Skills and the horizon move into a second column, level with the first.
-        skills = ['<g transform="translate(876 -880)">', *p.body[cuts[3]:split], "</g></g>"]
-        horizon_part = ['<g transform="translate(876 -814)"><g transform="translate(0 40)">',
+        skills = ['<g transform="translate(656 -880)">', *p.body[cuts[3]:split], "</g></g>"]
+        horizon_part = ['<g transform="translate(656 -814)"><g transform="translate(0 40)">',
                         *p.body[split:cuts[4]], "</g>"]
         parts = [*parts[:3], skills, horizon_part]
     opened = []
@@ -465,8 +467,8 @@ def desktop(theme, wide=False):
                  "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
-PANELS = {"linux-desktop-8": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-8-tall": desktop}
+PANELS = {"linux-desktop-9": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-9-tall": desktop}
 
 
 def main():
