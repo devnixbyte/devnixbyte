@@ -349,28 +349,6 @@ def projects_label():
     return "Projects: in the pipeline, more on the way."
 
 
-SETTLE = 30   # seconds after which the loops stop
-
-
-def settle(style):
-    """Make every endless animation finite.
-
-    The browser redraws the whole picture for as long as anything in it moves,
-    so one endless loop keeps a processor core busy for good. Each comes to
-    rest in its still position after about SETTLE seconds.
-    """
-    def finite(match):
-        rule, seconds = match.group(0), float(match.group(2))
-        if match.group(1) == "cloud":   # hold where it is rather than jump back
-            return rule.replace("infinite", f"{SETTLE / seconds:.2f} forwards")
-        if match.group(1) == "fall":    # only needed while the opening is up
-            return rule.replace("infinite", "4")
-        return rule.replace("infinite", str(max(1, round(SETTLE / seconds)))).replace(" both", "")
-
-    style = re.sub(r"animation:(\w+) ([\d.]+)s[^;}\"]*?infinite(?: alternate| both)?", finite, style)
-    return style
-
-
 def desktop(theme, wide=False):
     tail = projects_height()
     p = (Panel(WIDE_W, WIDE_H + tail - 210, theme) if wide
@@ -724,7 +702,7 @@ def desktop(theme, wide=False):
         f"98%{{opacity:1;transform:translateY(-{p.h}px)}}100%{{opacity:0;transform:translateY(-{p.h}px)}}}}"
         ".rain{animation:rain 3.6s ease-in-out both}"
         "@keyframes rain{0%{opacity:0}18%,45%{opacity:1}100%{opacity:.16}}"
-        f".fall{{animation:fall 2s linear infinite}}@keyframes fall{{from{{transform:translateY(-{length_px}px)}}"
+        f".fall{{animation:fall 2s linear 4}}@keyframes fall{{from{{transform:translateY(-{length_px}px)}}"
         "to{transform:translateY(var(--to))}}"
         ".scr{opacity:0;animation:scr .24s ease-in-out}@keyframes scr{50%{opacity:.85}}"
         ".stage{animation:stage 3.8s}@keyframes stage{0%,100%{visibility:hidden}}"
@@ -772,7 +750,6 @@ def desktop(theme, wide=False):
         "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
         "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.stage,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
-    p.style = settle(p.style)
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
