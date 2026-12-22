@@ -420,8 +420,6 @@ def type_in_turn(parts, start):
                 f'style="animation-delay:{at:.2f}s;animation-fill-mode:forwards"/>'
               + markup[box_of.end():])
     parts[typing[1]] = markup.split("\x00")
-    global DONE
-    DONE = at
     return parts, opens
 
 
@@ -864,7 +862,7 @@ def calendar_label():
 
 
 def calendar(theme, wide, start):
-    """One square per day, in a terminal window that opens once the desktop is done.
+    """One square per day, in a terminal window that opens as the boot screen lifts.
 
     The phone layout stacks the two halves of the year.
     """
@@ -872,25 +870,8 @@ def calendar(theme, wide, start):
     weeks, today, year = data["weeks"], data["today"], data["today"][:4]
     halves = [weeks] if wide else [weeks[:27], weeks[27:]]
     width, height = (WIDE_W, 440) if wide else (W, 832)
-    p = Panel(width, height, theme)
+    p, reveal = terminal(width, height, theme, f"git log --year {year}", start)
     c = p.c
-    window(p, 20, 20, width - 40, height - 40)
-    command = f"git log --year {year}"
-    cx = 52 + MEDIUM.width("~ $ ", 26)
-    p.text(52, 72, "~ $", MEDIUM, 26, c["key"])
-    p.text(cx, 72, command, REGULAR, 26, c["soft"])
-    took, cover = len(command) * KEY, REGULAR.width(command, 26) + 6
-    began = start + 0.5
-    shown = began + took + 0.2
-    p.add(f'<g class="gone" style="animation-delay:{began + took + 0.1:.2f}s">'
-          f'<rect class="type" x="{cx - 2:.0f}" y="45" width="{cover:.0f}" height="36" fill="{c["win"]}" '
-          f'style="--w:{cover:.0f}px;animation-delay:{began:.2f}s;animation-duration:{took:.2f}s;'
-          f'animation-timing-function:steps({len(command)})"/></g>')
-
-    def reveal(delay, draw):
-        first = len(p.body)
-        draw()
-        p.body[first:] = [f'<g class="in" style="animation-delay:{shown + delay:.2f}s">', *p.body[first:], "</g>"]
 
     def cell(x, y, count, future=False):
         box = f'<rect x="{x}" y="{y}" width="23" height="23" rx="5" '
@@ -921,7 +902,7 @@ def calendar(theme, wide, start):
                     p.text(x0 + i * step, top - 14, MONTHS[month - 1], REGULAR, 26, c["soft"])
         reveal(0, labels)
         for i, week in enumerate(half):
-            reveal(column * 0.025, lambda: p.add("".join(
+            reveal(column * 0.01, lambda: p.add("".join(
                 cell(x0 + i * step, top + weekday * step, count, date > today)
                 for date, weekday, count in week)))
             column += 1
@@ -938,8 +919,96 @@ def calendar(theme, wide, start):
         for k, count in enumerate((0, 1, 4, 10, 20)):
             p.add(cell(width - 270 + k * 27, key_y - 19, count))
         p.text(width - 282, key_y, "less", REGULAR, 26, c["soft"], "end")
-    reveal(1.4, foot)
+    reveal(0.6, foot)
 
+    return finish(p, start, calendar_label())
+
+
+def stats_label():
+    data, _ = load_contributions()
+    mix = ", ".join(f"{name} {share}" for name, share, _ in language_shares(data))
+    return (f"GitHub stats: {data['commits']} commits this year, {data['repos']} public repos, "
+            f"{data['pulls']} pull requests, {data['followers']} followers. Languages: {mix}.")
+
+
+def language_shares(data):
+    """The five largest languages as (name, percentage text, bytes)."""
+    whole = sum(size for _, size in data["languages"]) or 1
+    return [(name, f"{100 * size / whole:.0f}%", size) for name, size in data["languages"][:5]]
+
+
+def stats(theme, wide, start):
+    """Four numbers and the language mix, in a terminal window."""
+    data, _ = load_contributions()
+    width, height = (WIDE_W, 420) if wide else (W, 660)
+    p, reveal = terminal(width, height, theme, "gh stats", start)
+    c = p.c
+    numbers = (("commits this year", "commits", "green"), ("public repos", "repos", "aqua"),
+               ("pull requests", "pulls", "orange"), ("followers", "followers", "purple"))
+    per_row = 4 if wide else 2
+    box = (width - 104 - (per_row - 1) * 20) / per_row
+    for i, (label, key, colour) in enumerate(numbers):
+        x, y = 52 + (i % per_row) * (box + 20), 100 + (i // per_row) * 148
+
+        def tile():
+            p.add(f'<rect x="{x:.0f}" y="{y}" width="{box:.0f}" height="128" rx="12" fill="{c["desk"]}" '
+                  f'stroke="{c[colour]}" stroke-opacity=".5" stroke-width="2"/>')
+            p.text(x + box / 2, y + 64, str(data[key]), BOLD, 52, c[colour], "middle")
+            p.text(x + box / 2, y + 106, label, REGULAR, 26, c["text"], "middle")
+        reveal(i * 0.08, tile)
+
+    shares = language_shares(data)
+    colours = ("green", "yellow", "aqua", "orange", "purple")
+    top = 276 if wide else 424
+
+    def languages():
+        p.text(52, top, "languages in my repos", MEDIUM, 26, c["soft"])
+        x, shown = 52.0, sum(size for _, _, size in shares) or 1
+        for (_, _, size), colour in zip(shares, colours):
+            w = (width - 104) * size / shown
+            p.add(f'<rect class="fill" x="{x:.1f}" y="{top + 20}" width="{max(w - 3, 3):.1f}" height="28" '
+                  f'rx="3" fill="{c[colour]}" style="animation-delay:{start + 1.2:.2f}s"/>')
+            x += w
+        x, y = 52, top + 92
+        for (name, share, _), colour in zip(shares, colours):
+            label = f"{name} {share}"
+            w = 30 + REGULAR.width(label, 26)
+            if x + w > width - 52:
+                x, y = 52, y + 40
+            p.add(f'<circle cx="{x + 9}" cy="{y - 9}" r="9" fill="{c[colour]}"/>')
+            p.text(x + 30, y, label, REGULAR, 26, c["text"])
+            x += w + 48
+    reveal(0.4, languages)
+    return finish(p, start, stats_label())
+
+
+def terminal(width, height, theme, command, start):
+    """A window that opens at start and types its command, for the pictures below.
+
+    Returns the panel and reveal(delay, draw), which shows output once typed.
+    """
+    p = Panel(width, height, theme)
+    c = p.c
+    window(p, 20, 20, width - 40, height - 40)
+    cx = 52 + MEDIUM.width("~ $ ", 26)
+    p.text(52, 72, "~ $", MEDIUM, 26, c["key"])
+    p.text(cx, 72, command, REGULAR, 26, c["soft"])
+    took, cover = len(command) * 0.035, REGULAR.width(command, 26) + 6
+    began = start + 0.3
+    shown = began + took + 0.1
+    p.add(f'<g class="gone" style="animation-delay:{began + took + 0.1:.2f}s">'
+          f'<rect class="type" x="{cx - 2:.0f}" y="45" width="{cover:.0f}" height="36" fill="{c["win"]}" '
+          f'style="--w:{cover:.0f}px;animation-delay:{began:.2f}s;animation-duration:{took:.2f}s;'
+          f'animation-timing-function:steps({len(command)})"/></g>')
+
+    def reveal(delay, draw):
+        first = len(p.body)
+        draw()
+        p.body[first:] = [f'<g class="in" style="animation-delay:{shown + delay:.2f}s">', *p.body[first:], "</g>"]
+    return p, reveal
+
+
+def finish(p, start, label):
     p.body[1:] = [f'<g class="open" style="animation-delay:{start:.2f}s">', *p.body[1:], "</g>"]
     p.style = (
         ".open{transform-box:fill-box;transform-origin:center;animation:open .9s cubic-bezier(.16,1,.3,1) both}"
@@ -947,11 +1016,13 @@ def calendar(theme, wide, start):
         ".in{animation:in .6s ease-out both}@keyframes in{from{opacity:0;transform:translateY(8px)}}"
         ".type{transform:translateX(var(--w));animation:type .5s both}@keyframes type{from{transform:translateX(0)}}"
         ".gone{animation:gone .01s forwards}@keyframes gone{to{visibility:hidden}}"
-        "@media (prefers-reduced-motion:reduce){.open,.in,.type,.gone{animation:none}}")
-    return p.svg(calendar_label())
+        ".fill{transform-box:fill-box;transform-origin:left;animation:fill 1s cubic-bezier(.16,1,.3,1) both}"
+        "@keyframes fill{from{transform:scaleX(0)}}"
+        "@media (prefers-reduced-motion:reduce){.open,.in,.type,.gone,.fill{animation:none}}")
+    return p.svg(label)
 
 
-def update_readme(tag, calendar_tag):
+def update_readme(tag, calendar_tag, stats_tag):
     """Point the README at the new images and relist the projects under them."""
     path = ROOT / "README.md"
     text = path.read_text()
@@ -960,6 +1031,8 @@ def update_readme(tag, calendar_tag):
     text = re.sub(r"Projects: .*?(?= Email: )", lambda _: label, text)
     text = re.sub(r"calendar-[0-9a-f]+(?=(-tall)?-(dark|light)\.svg)", f"calendar-{calendar_tag}", text)
     text = re.sub(r'Contribution calendar for [^"]*', lambda _: escape(calendar_label()), text)
+    text = re.sub(r"stats-[0-9a-f]+(?=(-tall)?-(dark|light)\.svg)", f"stats-{stats_tag}", text)
+    text = re.sub(r'GitHub stats: [^"]*', lambda _: escape(stats_label()), text)
     links = []
     for entry in load_projects():
         line = (f'  <a href="{escape(entry["link"], {chr(34): "&quot;"})}"><b>{escape(entry["name"])}</b></a>: '
@@ -986,14 +1059,21 @@ def main():
         old.unlink()
     for (suffix, theme), svg in images.items():
         (out / f"linux-desktop-{tag}{suffix}-{theme}.svg").write_text(svg)
-    cards = {(suffix, theme): calendar(theme, not suffix, DONE)
+    cards = {(suffix, theme): calendar(theme, not suffix, BOOT - 0.35)
              for suffix in ("", "-tall") for theme in THEMES}
     calendar_tag = hashlib.sha256("".join(cards.values()).encode()).hexdigest()[:8]
     for old in out.glob("calendar-*.svg"):
         old.unlink()
     for (suffix, theme), svg in cards.items():
         (out / f"calendar-{calendar_tag}{suffix}-{theme}.svg").write_text(svg)
-    update_readme(tag, calendar_tag)
+    panels = {(suffix, theme): stats(theme, not suffix, BOOT - 0.2)
+              for suffix in ("", "-tall") for theme in THEMES}
+    stats_tag = hashlib.sha256("".join(panels.values()).encode()).hexdigest()[:8]
+    for old in out.glob("stats-*.svg"):
+        old.unlink()
+    for (suffix, theme), svg in panels.items():
+        (out / f"stats-{stats_tag}{suffix}-{theme}.svg").write_text(svg)
+    update_readme(tag, calendar_tag, stats_tag)
 
 
 if __name__ == "__main__":
