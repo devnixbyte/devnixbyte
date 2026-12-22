@@ -1024,20 +1024,24 @@ def finish(p, start, label):
     return p.svg(label)
 
 
-RESUME = "resume.pdf"   # put the file in the repo root and its window links to it
-PORTFOLIO = ""          # the portfolio site's https:// address, once it is live
+RESUME = "resume.pdf"         # put the real file in the repo root and it takes over
+STAND_IN = "resume-soon.pdf"  # linked until then
+PORTFOLIO = ""                # the portfolio site's https:// address, once it is live
+FILES = "https://github.com/devnixbyte/devnixbyte/blob/main/"
 
 
 def link_cards():
-    """The two windows under the desktop. A url of "" means not there yet."""
-    resume = (f"https://github.com/devnixbyte/devnixbyte/blob/main/{RESUME}"
-              if (ROOT / RESUME).exists() else "")
-    return (("resume", "open resume.pdf", "resume", resume, "open PDF", "page"),
-            ("portfolio", "open portfolio", "portfolio", PORTFOLIO, "visit site", "globe"))
+    """The two windows under the desktop: where each leads and what it says."""
+    real = (ROOT / RESUME).exists()
+    return (("resume", "open resume.pdf", "resume", FILES + (RESUME if real else STAND_IN),
+             "open PDF" if real else "temporary PDF", "page"),
+            ("portfolio", "open portfolio", "portfolio",
+             PORTFOLIO or "https://github.com/devnixbyte?tab=repositories",
+             "visit site" if PORTFOLIO else "repos for now", "globe"))
 
 
 def card_label(title, url, action):
-    return f"{title.capitalize()}: {action if url else 'coming soon'}."
+    return f"{title.capitalize()}: {action}."
 
 
 def link_card(theme, wide, entry, start):
@@ -1076,7 +1080,7 @@ def link_card(theme, wide, entry, start):
               f'stroke="{colour}" stroke-opacity=".5" stroke-width="2"/>')
         page() if shape == "page" else browser()
         p.text(158, 146, title, BOLD, 34, colour)
-        p.text(158, 188, action if url else "coming soon", REGULAR, 28, c["text"])
+        p.text(158, 188, action, REGULAR, 28, c["text"])
     reveal(0, body)
     # The halves stay exactly half each, so the outer edges line up with the other pictures.
     left = -gap if name == "portfolio" else 0
@@ -1092,7 +1096,7 @@ def update_links(text, tag):
         half = (f'<picture><source media="(max-width: 700px)" srcset="assets/{name}-{tag}-tall-dark.svg">'
                 f'<img src="assets/{name}-{tag}-dark.svg" width="50%" alt="{card_label(title, url, action)}">'
                 "</picture>")
-        row += f'<a href="{escape(url, {chr(34): "&quot;"})}">{half}</a>' if url else half
+        row += f'<a href="{escape(url, {chr(34): "&quot;"})}">{half}</a>'
     block = f"<!-- resume:start -->\n<p>{row}</p>\n<!-- resume:end -->"
     return re.sub(r"<!-- resume:start -->.*?<!-- resume:end -->", lambda _: block, text, flags=re.S)
 
