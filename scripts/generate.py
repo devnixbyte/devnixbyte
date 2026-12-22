@@ -20,8 +20,8 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 1794                  # tall layout, for phones
-WIDE_W, WIDE_H = 1556, 980        # two columns, for everything else
+W, H = 900, 2126                  # tall layout, for phones
+WIDE_W, WIDE_H = 1556, 1148        # two columns, for everything else
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
@@ -131,6 +131,47 @@ GLYPHS = {
 }
 
 
+def card(p, x, y, w, h, colour, delay, draw):
+    """A chip like the skill chips, popping in the same way."""
+    start = len(p.body)
+    p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{p.c["desk"]}" '
+          f'stroke="{p.c[colour]}" stroke-width="2" stroke-opacity=".45"/>')
+    draw()
+    p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + delay * PACE:.2f}s">',
+                      *p.body[start:], "</g>"]
+
+
+def icon_line(p, shape, x, y, colour):
+    p.add(f'<path transform="translate({x} {y})" d="{shape}" fill="none" stroke="{p.c[colour]}" '
+          f'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def projects_window(p, x, y, w):
+    window(p, x, y, w, 150)
+    prompt(p, x + 32, y + 46, "make projects", 6.4)
+
+    def entry():
+        # A spinner: the build is still running.
+        cx, cy = x + 56, y + 98
+        p.add(f'<circle cx="{cx}" cy="{cy}" r="16" fill="none" stroke="{p.c["line"]}" stroke-width="5"/>'
+              f'<circle class="spin" cx="{cx}" cy="{cy}" r="16" fill="none" stroke="{p.c["yellow"]}" '
+              f'stroke-width="5" stroke-linecap="round" stroke-dasharray="30 71"/>')
+        p.text(x + 92, y + 93, "still compiling", BOLD, 26, p.c["yellow"])
+        p.text(x + 92, y + 121, "New work ships here soon", REGULAR, 26, p.c["text"])
+    card(p, x + 20, y + 64, w - 40, 68, "yellow", 7.0, entry)
+
+
+def contact_window(p, x, y, w):
+    window(p, x, y, w, 150)
+    prompt(p, x + 32, y + 46, "contact", 7.4)
+
+    def entry():
+        icon_line(p, "M3 5H21V19H3ZM3 6L12 13L21 6", x + 40, y + 86, "orange")
+        p.text(x + 80, y + 107, "email", BOLD, 26, p.c["orange"])
+        p.text(x + 196, y + 107, EMAIL, REGULAR, 26, p.c["text"])
+    card(p, x + 20, y + 64, w - 40, 68, "orange", 8.0, entry)
+
+
 def window(p, x, y, w, h, active=False):
     c = p.c
     p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{c["win"]}" '
@@ -139,13 +180,15 @@ def window(p, x, y, w, h, active=False):
 
 # Seconds the boot screen takes before the desktop's own animations begin.
 BOOT = 2.7
+EMAIL = "devenix@gmail.com"
+PACE = 0.5    # below 1 plays the reveals faster
 
 
 def appear(p, delay, draw):
     """Fade in whatever draw() adds, once, after delay seconds."""
     start = len(p.body)
     draw()
-    p.body[start:] = [f'<g class="in" style="animation-delay:{BOOT + delay:.2f}s">',
+    p.body[start:] = [f'<g class="in" style="animation-delay:{BOOT + delay * PACE:.2f}s">',
                       *p.body[start:], "</g>"]
 
 
@@ -158,7 +201,7 @@ def prompt(p, x, y, command="", delay=0.0):
     w = REGULAR.width(command, 26) + 6
     p.text(cx, y, command, REGULAR, 26, p.c["soft"])
     p.add(f'<rect class="type" x="{cx - 2:.0f}" y="{y - 27}" width="{w:.0f}" height="36" '
-          f'fill="{p.c["win"]}" style="--w:{w:.0f}px;animation-delay:{BOOT + delay:.2f}s;'
+          f'fill="{p.c["win"]}" style="--w:{w:.0f}px;animation-delay:{BOOT + delay * PACE:.2f}s;'
           f'animation-timing-function:steps({len(command)})"/>')
 
 
@@ -170,7 +213,8 @@ def boot_screen(p):
     c = p.c
     p.add(f'<g class="boot"><rect width="{p.w}" height="{p.h}" fill="{c["desk"]}"/>')
     units = ("Mounted /home/devnixbyte", "Started whoami.service", "Started fetch.service",
-             "Loaded skills.target", "Started horizon.service", "Reached target desktop")
+             "Loaded skills.target", "Started horizon.service", "Started contact.service",
+             "Reached target desktop")
     p.add(f'<g transform="translate({(p.w - W) // 2} 0)">')
     for n, unit in enumerate(units):
         start = len(p.body)
@@ -179,7 +223,7 @@ def boot_screen(p):
         p.text(204, y, "OK", BOLD, 26, c["green"])
         p.text(254, y, "]", REGULAR, 26, c["soft"])
         p.text(296, y, unit, REGULAR, 26, c["text"])
-        p.body[start:] = [f'<g class="log" style="animation-delay:{0.15 + n * 0.27:.2f}s">',
+        p.body[start:] = [f'<g class="log" style="animation-delay:{0.15 + n * 0.23:.2f}s">',
                           *p.body[start:], "</g>"]
     p.add("</g></g>")
     p.add(f'<rect class="beam" x="0" y="448" width="{p.w}" height="4" fill="{c["text"]}"/>')
@@ -228,19 +272,26 @@ def desktop(theme, wide=False):
         box(58, 540, 232, 168, c["line"], 14)
         box(68, 550, 212, 148, c["desk"], 6)
         box(76, 558, 196, 10, c["win"])
-        box(76, 574, 120, 116, c["win"], 6, f' stroke="{c["green"]}" stroke-width="2"')
-        box(202, 574, 70, 55, c["sky"], 6)
-        box(202, 635, 70, 55, c["win"], 6)
-        p.add(f'<circle cx="252" cy="590" r="7" fill="{c["orb"]}"/>'
-              f'<path d="M202 620Q222 600 240 614T272 610V623Q272 629 266 629H208'
-              f'Q202 629 202 623Z" fill="{c["mid"]}"/>')
-        lines = ((84, 584, 70, "green"), (84, 598, 96, "text"), (96, 612, 62, "aqua"),
-                 (96, 626, 80, "blue"), (84, 640, 44, "yellow"), (84, 654, 90, "text"),
-                 (84, 668, 56, "orange"))
-        for i, (x, y, w, name) in enumerate(lines):
-            box(x, y, w, 6, c[name], 3, f' class="code" style="animation-delay:{i * 0.35:.2f}s"')
-        for i, (w, name) in enumerate(((44, "purple"), (30, "soft"), (52, "soft"))):
-            box(210, 647 + i * 13, w, 5, c[name], 2)
+        # Three windows slide past a fixed focus frame, like niri's scrolling columns.
+        p.add('<clipPath id="lap"><rect x="72" y="574" width="204" height="118"/></clipPath>'
+              '<g clip-path="url(#lap)"><g class="reel">')
+        for n in range(6):
+            x, kind = 76 + n * 104, n % 3
+            box(x, 576, 96, 114, c["sky"] if kind == 1 else c["win"], 6)
+            if kind == 0:
+                for i, (w, name) in enumerate(((60, "green"), (78, "text"), (48, "aqua"),
+                                               (66, "blue"), (36, "yellow"), (72, "orange"))):
+                    box(x + 8, 586 + i * 16, w, 6, c[name], 3)
+            elif kind == 1:
+                p.add(f'<circle cx="{x + 68}" cy="604" r="11" fill="{c["orb"]}"/>'
+                      f'<path d="M{x} 664Q{x + 30} 626 {x + 56} 652T{x + 96} 644V684Q{x + 96} 690 '
+                      f'{x + 90} 690H{x + 6}Q{x} 690 {x} 684Z" fill="{c["mid"]}"/>')
+            else:
+                for i, name in enumerate(("purple", "aqua", "yellow", "red")):
+                    box(x + 8, 588 + i * 24, 12, 12, c[name], 3)
+                    box(x + 26, 591 + i * 24, 58 - i * 8, 6, c["soft"], 3)
+        p.add("</g></g>")
+        box(76, 576, 96, 114, "none", 6, f' stroke="{c["green"]}" stroke-width="3"')
         p.add(f'<path d="M34 712H314L298 732Q294 736 286 736H62Q54 736 50 732Z" '
               f'fill="{c["line"]}"/>')
         box(146, 712, 56, 7, c["desk"], 3)
@@ -323,7 +374,7 @@ def desktop(theme, wide=False):
         ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"))),
         ("cloud", "aqua", (("Docker", "docker"), ("AWS", "aws"), ("Vercel", "vercel"))),
         ("systems", "blue", (("Linux", "linux"), ("Arch", "archlinux"), ("Windows", "windows"), ("macOS", "apple"))),
-        ("", "blue", (("BSD", "freebsd"), ("systemd", "systemd"), ("pacman", "pacman"))),
+        ("", "blue", (("NixOS", "nixos"), ("BSD", "freebsd"), ("systemd", "systemd"), ("pacman", "pacman"))),
         ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"),
                                ("Helix", "helix"))),
         ("tools", "orange", (("git", "git"), ("GitHub", "github"),
@@ -343,10 +394,10 @@ def desktop(theme, wide=False):
             p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" fill="{c["desk"]}"/>'
                   f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" '
                   f'fill="none" stroke="{c[colour]}" stroke-width="2" '
-                  f'style="animation-delay:{BOOT + 6.5 + count * 0.12:.2f}s"/>')
+                  f'style="animation-delay:{BOOT + (6.5 + count * 0.12) * PACE:.2f}s"/>')
             p.icon(slug, x + 12, y + 9, 26, c[colour])
             p.text(x + 46, y + 31, name, REGULAR, 26, c["text"])
-            p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + 4.8 + count * 0.05:.2f}s">',
+            p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + (4.8 + count * 0.05) * PACE:.2f}s">',
                               *p.body[start:], "</g>"]
             x += w + 10
             count += 1
@@ -409,6 +460,14 @@ def desktop(theme, wide=False):
 
     cuts.append(len(p.body))
     # The windows open one after another, the way a tiling desktop fills up.
+    # Projects and contact: a third row when wide, stacked at the foot when tall.
+    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1790, 860), (20, 1956, 860))
+    extra = []
+    for draw, spot in zip((projects_window, contact_window), spots):
+        start = len(p.body)
+        draw(p, *spot)
+        extra.append(p.body[start:])
+        del p.body[start:]
     parts = [p.body[a:b] for a, b in zip(cuts, cuts[1:])]
     if wide:
         # Skills and the horizon move into a second column, level with the first.
@@ -416,6 +475,7 @@ def desktop(theme, wide=False):
         horizon_part = ['<g transform="translate(656 -814)"><g transform="translate(0 40)">',
                         *p.body[split:cuts[4]], "</g>"]
         parts = [*parts[:3], skills, horizon_part]
+    parts += extra
     opened = []
     for n, part in enumerate(parts):
         opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.18:.2f}s">',
@@ -449,26 +509,30 @@ def desktop(theme, wide=False):
         "@keyframes pop{from{opacity:0;transform:scale(.6)}}"
         ".glint{stroke-opacity:.35;animation:glint 7s ease-in-out infinite}"
         "@keyframes glint{0%,14%,100%{stroke-opacity:.35}6%{stroke-opacity:1}}"
+        ".spin{transform-box:fill-box;transform-origin:center;animation:spin 1.6s linear infinite}"
+        "@keyframes spin{to{transform:rotate(360deg)}}"
         ".twinkle{animation:twinkle 4s ease-in-out infinite}"
         "@keyframes twinkle{50%{opacity:.2}}"
         ".star{opacity:0;animation:star 5s ease-in 2s infinite}"
         "@keyframes star{0%{opacity:0;transform:translate(0,0)}3%{opacity:1}"
         "22%,100%{opacity:0;transform:translate(260px,82px)}}"
-        ".code{transform-box:fill-box;transform-origin:left;animation:code 6s ease-out infinite both}"
-        "@keyframes code{0%{transform:scaleX(0)}8%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
+        ".reel{animation:reel 7.5s cubic-bezier(.7,0,.2,1) infinite}"
+        "@keyframes reel{0%,24%{transform:translateX(0)}33%,57%{transform:translateX(-104px)}"
+        "66%,90%{transform:translateX(-208px)}100%{transform:translateX(-312px)}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.code,.pop,.glint,.open,.boot,.beam,.log{animation:none}}")
+        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.reel,.pop,.glint,.open,.boot,.beam,.log,.spin{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
                  "Terminal: Ghostty. Skills. "
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
-                 "React, MySQL. Cloud: Docker, AWS, Vercel. Systems: Linux, Arch, Windows, macOS, BSD, systemd, pacman. Editors: Vim, "
-                 "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
+                 "React, MySQL. Cloud: Docker, AWS, Vercel. Systems: Linux, Arch, Windows, macOS, NixOS, BSD, systemd, pacman. Editors: Vim, "
+                 "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions. "
+                 f"Projects: still compiling, new work ships here soon. Email: {EMAIL}.")
 
 
-PANELS = {"linux-desktop-9": lambda theme: desktop(theme, wide=True),
-          "linux-desktop-9-tall": desktop}
+PANELS = {"linux-desktop-11": lambda theme: desktop(theme, wide=True),
+          "linux-desktop-11-tall": desktop}
 
 
 def main():
