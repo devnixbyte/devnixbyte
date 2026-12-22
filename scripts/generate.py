@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw assets/: an Everforest Linux desktop, one screen with three tiled windows.
+"""Draw assets/: an Everforest Linux desktop, one screen with four tiled windows.
 
     pip install fonttools uharfbuzz
     python3 scripts/generate.py
@@ -10,6 +10,7 @@ All lettering is converted to paths, because GitHub will not load fonts in SVGs.
 
 import io
 import random
+import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -20,19 +21,23 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
 
-W, H = 900, 820
+W, H = 900, 1536
 
 THEMES = {
     "dark": dict(desk="#232A2E", win="#2D353B", line="#475258", text="#D3C6AA",
                  soft="#9DA9A0", sky="#343F44", orb="#DBBC7F", far="#3D484D",
                  mid="#425047", near="#232A2E", green="#A7C080", aqua="#83C092",
                  blue="#7FBBB3", purple="#D699B6", red="#E67E80",
-                 yellow="#DBBC7F", orange="#E69875", key="#A7C080", on="#232A2E"),
+                 yellow="#DBBC7F", orange="#E69875", key="#A7C080", on="#232A2E",
+                 spark="#DBBC7F", peng="#56635F", belly="#D3C6AA",
+                 pupil="#232A2E"),
     "light": dict(desk="#E6E2CC", win="#FDF6E3", line="#BDC3AF", text="#4F5B62",
                   soft="#5C6A72", sky="#F4F0D9", orb="#DFA000", far="#E0DCC7",
                   mid="#BDC9A0", near="#829181", green="#8DA101", aqua="#35A77C",
                   blue="#3A94C5", purple="#DF69BA", red="#F85552",
-                  yellow="#DFA000", orange="#F57D26", key="#5F6E00", on="#FDF6E3"),
+                  yellow="#DFA000", orange="#F57D26", key="#5F6E00", on="#FDF6E3",
+                  spark="#F57D26", peng="#4F5B62", belly="#F4F0D9",
+                  pupil="#232A2E"),
 }
 
 
@@ -53,7 +58,7 @@ class Font:
         buf = hb.Buffer()
         buf.add_str(text)
         buf.guess_segment_properties()
-        hb.shape(self.hb, buf)
+        hb.shape(self.hb, buf, {"calt": False, "liga": False})
         return list(zip(buf.glyph_infos, buf.glyph_positions))
 
     def width(self, text, size):
@@ -109,6 +114,15 @@ class Panel:
         d = "L".join(f"{px:.1f} {py:.1f}" for px, py in pts)
         self.add(f'<path d="M{d}Z" fill="{fill}"/>')
 
+    def icon(self, slug, x, y, size, fill):
+        """A logo from icons/, recoloured and fitted into a square."""
+        source = (ROOT / "icons" / f"{slug}.svg").read_text()
+        box = float(re.search(r'viewBox="0 0 ([\d.]+)', source).group(1))
+        paths = "".join(f'<path d="{d}"/>' for d in re.findall(r'\sd="([^"]+)"', source))
+        rule = ' fill-rule="evenodd"' if "evenodd" in source else ""
+        self.add(f'<g fill="{fill}"{rule} transform="translate({x:.1f} {y:.1f}) '
+                 f'scale({size / box:.5f})">{paths}</g>')
+
     def grove(self, seed, x0, x1, base, low, high, step, fill):
         rng = random.Random(seed)
         x = x0
@@ -131,10 +145,25 @@ def window(p, x, y, w, h, active=False):
           f'stroke="{c["green"] if active else c["line"]}" stroke-width="3"/>')
 
 
-def prompt(p, x, y, command):
+def appear(p, delay, draw):
+    """Fade in whatever draw() adds, once, after delay seconds."""
+    start = len(p.body)
+    draw()
+    p.body[start:] = [f'<g class="in" style="animation-delay:{delay:.2f}s">',
+                      *p.body[start:], "</g>"]
+
+
+def prompt(p, x, y, command="", delay=0.0):
+    """A shell prompt. The command is uncovered one character at a time."""
     p.text(x, y, "~ $", MEDIUM, 26, p.c["key"])
-    if command:
-        p.text(x + MEDIUM.width("~ $ ", 26), y, command, REGULAR, 26, p.c["soft"])
+    if not command:
+        return
+    cx = x + MEDIUM.width("~ $ ", 26)
+    w = REGULAR.width(command, 26) + 6
+    p.text(cx, y, command, REGULAR, 26, p.c["soft"])
+    p.add(f'<rect class="type" x="{cx - 2:.0f}" y="{y - 27}" width="{w:.0f}" height="36" '
+          f'fill="{p.c["win"]}" style="--w:{w:.0f}px;animation-delay:{delay}s;'
+          f'animation-timing-function:steps({len(command)})"/>')
 
 
 def desktop(theme):
@@ -152,49 +181,140 @@ def desktop(theme):
     p.text(860, 59, "Delhi, India", REGULAR, 26, c["soft"], "end")
 
     # Window 1: who.
-    window(p, 20, 96, 860, 320, active=True)
-    prompt(p, 52, 148, "whoami")
-    p.text(50, 252, "Devender Singh", BOLD, 86, c["text"])
-    p.text(52, 316, "Into DevOps, Linux and AI engineering", MEDIUM, 30, c["text"])
-    p.text(52, 374, "Final-year CSE, Data Science. Graduating mid-2027", REGULAR, 26, c["soft"])
+    window(p, 20, 96, 860, 240)
+    prompt(p, 52, 148, "whoami", 0.3)
+    appear(p, 0.9, lambda: p.text(50, 230, "Devender Singh", BOLD, 64, c["text"]))
+    appear(p, 1.2, lambda: p.text(52, 290, "Into DevOps, Linux and AI engineering",
+                                  MEDIUM, 30, c["text"]))
 
-    # Window 2: the machine.
-    window(p, 20, 432, 540, 368)
-    prompt(p, 52, 484, "fetch")
-    rows = (("os", "CachyOS (Arch-based)"), ("init", "systemd"), ("packages", "pacman"),
-            ("vcs", "git"), ("ci", "GitHub Actions"))
-    for i, (key, value) in enumerate(rows):
-        y = 536 + i * 40
-        p.text(52, y, key, BOLD, 26, c["key"])
-        p.text(204, y, value, REGULAR, 26, c["text"])
+    # Window 2: fetch.
+    window(p, 20, 352, 860, 568, active=True)
+    prompt(p, 52, 404, "fetch", 1.6)
+
+    def logo():
+        """A penguin. It blinks and waves now and then."""
+        coat, belly, beak = c["peng"], c["belly"], c["orange"]
+        p.add(f'<path d="M112 622C82 648 64 696 66 728C70 746 88 732 112 690Z" fill="{coat}"/>'
+              f'<path class="wave" d="M236 622C266 648 284 696 282 728C278 746 260 732 236 690Z" '
+              f'fill="{coat}"/>'
+              f'<path d="M174 470C128 470 112 510 112 562C112 612 84 650 84 712C84 772 122 800 174 800'
+              f'S264 772 264 712C264 650 236 612 236 562C236 510 220 470 174 470Z" fill="{coat}"/>'
+              f'<path d="M174 586C136 586 108 660 110 718C112 766 142 788 174 788S236 766 238 718'
+              f'C240 660 212 586 174 586Z" fill="{belly}"/>'
+              f'<ellipse cx="155" cy="532" rx="21" ry="26" fill="{belly}"/>'
+              f'<ellipse cx="193" cy="532" rx="21" ry="26" fill="{belly}"/>'
+              f'<g class="eyes" fill="{c["pupil"]}"><circle cx="160" cy="535" r="8"/>'
+              f'<circle cx="188" cy="535" r="8"/></g>'
+              f'<path d="M146 558Q174 540 202 558Q190 582 174 586Q158 582 146 558Z" fill="{beak}"/>'
+              f'<ellipse cx="132" cy="800" rx="38" ry="14" fill="{beak}"/>'
+              f'<ellipse cx="216" cy="800" rx="38" ry="14" fill="{beak}"/>')
+    p.add('<g transform="translate(0 -10)">')
+    appear(p, 2.1, logo)
+    p.add("</g>")
+
+    me = (("course", "CSE (Data Science)"), ("year", "Final year"),
+          ("graduates", "mid-2027"), ("city", "Delhi, India"))
+    machine = (("os", "CachyOS (Arch-based)"), ("wm", "niri"), ("display", "Wayland"),
+               ("shell", "zsh"), ("terminal", "Ghostty"),
+               )
+    rows = [(460 + i * 40, r) for i, r in enumerate(me)]
+    rows += [(644 + i * 40, r) for i, r in enumerate(machine)]
+    for n, (y, (key, value)) in enumerate(rows):
+        def row():
+            p.text(324, y, key, BOLD, 26, c["key"])
+            p.text(500, y, value, REGULAR, 26, c["text"])
+        appear(p, 2.2 + n * 0.11, row)
+    appear(p, 2.2, lambda: p.add(f'<path d="M324 604H824" stroke="{c["line"]}" stroke-width="2"/>'))
+
     for i, name in enumerate(("red", "orange", "yellow", "green", "aqua", "blue", "purple")):
-        p.add(f'<rect x="{204 + i * 44}" y="720" width="36" height="22" rx="4" fill="{c[name]}"/>')
-    prompt(p, 52, 776, "")
-    p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="754" width="15" '
-          f'height="28" fill="{c["text"]}"/>')
+        appear(p, 3.5 + i * 0.07, lambda: p.add(
+            f'<rect x="{500 + i * 44}" y="828" width="36" height="22" rx="4" fill="{c[name]}"/>'))
 
-    # Window 3: the wallpaper.
-    p.add('<clipPath id="wall"><rect x="576" y="432" width="304" height="368" rx="12"/></clipPath>'
+    def cursor():
+        prompt(p, 52, 888)
+        p.add(f'<rect class="blink" x="{52 + MEDIUM.width("~ $ ", 26):.0f}" y="866" width="15" '
+              f'height="28" fill="{c["text"]}"/>')
+    appear(p, 4.1, cursor)
+
+    # Window 3: skills. An empty key continues the row above.
+    window(p, 20, 936, 860, 384)
+    prompt(p, 52, 988, "skills", 4.3)
+    skills = (
+        ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
+                                ("JavaScript", "javascript"), ("Bash", "gnubash"))),
+        ("", "green", (("Lua", "lua"), ("Nix", "nixos"), ("HTML", "html5"), ("CSS", "css"))),
+        ("web", "aqua", (("Node.js", "nodedotjs"), ("React", "react"), ("MySQL", "mysql"))),
+        ("systems", "blue", (("Linux", "linux"), ("Arch", "archlinux"), ("Windows", "windows"))),
+        ("", "blue", (("systemd", "systemd"), ("pacman", "pacman"))),
+        ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"),
+                               ("Helix", "helix"))),
+        ("tools", "orange", (("git", "git"), ("GitHub", "github"),
+                             ("GitHub Actions", "githubactions"))),
+    )
+    for n, (key, colour, items) in enumerate(skills):
+        def line():
+            y = 1048 + n * 42
+            if key:
+                p.text(52, y, key, BOLD, 26, c["key"])
+            x = 260
+            for name, slug in items:
+                p.icon(slug, x, y - 22, 26, c[colour])
+                p.text(x + 34, y, name, REGULAR, 26, c["text"])
+                x += 34 + REGULAR.width(name, 26) + 22
+            assert x - 22 <= 852, f"skill row {n} is too wide"
+        appear(p, 4.9 + n * 0.11, line)
+
+    # Window 4: the wallpaper, with fireflies (falling seeds by day) and a shooting star.
+    p.add('<g transform="translate(0 400)">')
+    p.add('<clipPath id="wall"><rect x="20" y="936" width="860" height="180" rx="12"/></clipPath>'
           '<g clip-path="url(#wall)">'
-          f'<rect x="576" y="432" width="304" height="368" fill="{c["sky"]}"/>'
-          f'<circle cx="800" cy="520" r="34" fill="{c["orb"]}"/>'
-          f'<path d="M576 640C640 590 700 600 750 630S840 590 880 600V800H576Z" fill="{c["far"]}"/>'
-          f'<path d="M576 690C650 650 710 660 770 690S850 670 880 660V800H576Z" fill="{c["mid"]}"/>')
-    p.grove(4, 590, 700, 690, 46, 96, 28, c["mid"])
-    p.grove(9, 790, 880, 678, 40, 88, 28, c["mid"])
-    p.add(f'<path d="M576 760C660 735 740 790 880 745V800H576Z" fill="{c["near"]}"/>')
-    p.grove(2, 584, 680, 776, 70, 160, 34, c["near"])
-    p.grove(7, 806, 884, 772, 60, 130, 34, c["near"])
-    p.add(f'</g><rect x="576" y="432" width="304" height="368" rx="12" fill="none" '
-          f'stroke="{c["line"]}" stroke-width="3"/>')
+          f'<rect x="20" y="936" width="860" height="180" fill="{c["sky"]}"/>'
+          f'<circle cx="760" cy="994" r="28" fill="{c["orb"]}"/>'
+          f'<path class="star" d="M180 952l70 22" stroke="{c["orb"]}" stroke-width="3" '
+          'stroke-linecap="round" fill="none"/>'
+          f'<path d="M20 1052C170 990 300 1030 430 1040S650 980 880 1020V1116H20Z" fill="{c["far"]}"/>'
+          f'<path d="M20 1074C190 1040 330 1080 500 1060S760 1040 880 1062V1116H20Z" fill="{c["mid"]}"/>')
+    p.grove(4, 50, 300, 1064, 34, 66, 27, c["mid"])
+    p.grove(9, 590, 870, 1056, 30, 62, 27, c["mid"])
+    p.add(f'<path d="M20 1102C250 1080 520 1120 880 1092V1116H20Z" fill="{c["near"]}"/>')
+    p.grove(2, 24, 190, 1112, 46, 104, 32, c["near"])
+    p.grove(7, 730, 884, 1108, 40, 96, 32, c["near"])
+    flies = ((250, 1050, 0), (340, 1020, 1.7), (430, 1074, 3.1), (520, 1036, 0.8),
+             (610, 1066, 2.4), (690, 1030, 4.0))
+    for x, y, d in flies:
+        p.add(f'<circle class="fly" cx="{x}" cy="{y}" r="4.5" fill="{c["spark"]}" '
+              f'style="animation-delay:-{d}s,-{d * 0.6:.1f}s"/>')
+    p.add(f'</g><rect x="20" y="936" width="860" height="180" rx="12" fill="none" '
+          f'stroke="{c["line"]}" stroke-width="3"/></g>')
 
-    p.style = (".blink{animation:b 1.8s steps(1) infinite}"
-               "@keyframes b{50%{opacity:0}}"
-               "@media (prefers-reduced-motion:reduce){.blink{animation:none}}")
-    return p.svg("A Linux desktop. Devender Singh, Delhi, India. Into DevOps, Linux "
-                 "and AI engineering. Final-year CSE (Data Science) student, graduating "
-                 "mid-2027. OS: CachyOS (Arch-based). Init: systemd. Packages: pacman. "
-                 "Version control: git. CI: GitHub Actions.")
+    p.style = (
+        ".in{animation:in .45s ease-out both}"
+        "@keyframes in{from{opacity:0;transform:translateX(-10px)}}"
+        ".type{transform:translateX(var(--w));animation:type .5s both}"
+        "@keyframes type{from{transform:translateX(0)}}"
+        ".blink{animation:blink 1.4s steps(1) infinite}"
+        "@keyframes blink{50%{opacity:0}}"
+        ".fly{animation:drift 7s ease-in-out infinite alternate,glow 3.4s ease-in-out infinite}"
+        "@keyframes drift{33%{transform:translate(22px,-18px)}66%{transform:translate(-8px,-30px)}"
+        "100%{transform:translate(18px,-6px)}}"
+        "@keyframes glow{50%{opacity:.2}}"
+        ".star{opacity:0;animation:star 9s ease-in 5s infinite}"
+        "@keyframes star{0%{opacity:0;transform:translate(0,0)}3%{opacity:1}"
+        "12%,100%{opacity:0;transform:translate(260px,82px)}}"
+        ".eyes{transform-box:fill-box;transform-origin:center;animation:eyes 4.5s 3s infinite}"
+        "@keyframes eyes{0%,4%,100%{transform:scaleY(1)}2%{transform:scaleY(.1)}}"
+        ".wave{transform-origin:236px 630px;animation:wave 6s ease-in-out 4.5s infinite}"
+        "@keyframes wave{0%,24%,100%{transform:rotate(0)}6%,18%{transform:rotate(-38deg)}"
+        "12%{transform:rotate(-14deg)}}"
+        "@media (prefers-reduced-motion:reduce)"
+        "{.in,.type,.blink,.fly,.star,.eyes,.wave{animation:none}}")
+    return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
+                 "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
+                 "India. OS: CachyOS (Arch-based). Window manager: niri, on Wayland. Shell: zsh. "
+                 "Terminal: Ghostty. Skills. "
+                 "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
+                 "React, MySQL. Systems: Linux, Arch, Windows, systemd, pacman. Editors: Vim, "
+                 "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions.")
 
 
 PANELS = {"desktop": desktop}
