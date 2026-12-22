@@ -355,10 +355,68 @@ def projects_label():
     return "Projects: in the pipeline, more on the way."
 
 
+KEY = 0.085   # seconds per typed character
+
+
+def type_in_turn(parts, start):
+    """Run the windows one after another: type the command, then print the output.
+
+    Every window with a command is retimed, in page order.
+    """
+    delay = re.compile(r"animation-delay:([\d.]+)s")
+    cover = re.compile(r'<rect class="type" ([^>]*?)style="--w:(\d+)px;animation-delay:[\d.]+s;'
+                       r'animation-timing-function:steps\((\d+)\)"/>')
+    at = start
+    frame = re.compile(r'<rect (x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" rx="12") fill="[^"]*" '
+                       r'stroke="[^"]*" stroke-width="3"/>')
+    typing = [i for i, part in enumerate(parts) if cover.search("\x00".join(part))]
+    for index in typing:
+        markup = "\x00".join(parts[index])
+        command = cover.search(markup)
+        box, width, letters = command.group(1), command.group(2), int(command.group(3))
+        took = letters * KEY
+        output = at + took + 0.2
+        # The reveals keep their order, squeezed into at most this long.
+        old = [float(m.group(1)) for tag in re.findall(r'<g class="(?:in|pop)" [^>]*>', markup)
+               for m in [delay.search(tag)]]
+        first, span = min(old), max(old) - min(old)
+        length = min(span, 1.1)
+
+        def retime(tag):
+            when = float(delay.search(tag.group(0)).group(1))
+            new = output + ((when - first) / span * length if span else 0)
+            return delay.sub(f"animation-delay:{new:.2f}s", tag.group(0))
+
+        markup = re.sub(r'<g class="(?:in|pop)" [^>]*>', retime, markup)
+        # The cover slides off the command, with a caret riding its left edge.
+        timing = f"--w:{width}px;animation-delay:{at:.2f}s;animation-timing-function:steps({letters})"
+        caret = re.sub(r'width="\d+"', 'width="14"', box)
+        caret = re.sub(r'fill="[^"]*"', f'fill="{CARET}"', caret)
+        # Once typed, the cover is removed, so nothing stale can stay over the text.
+        typed = (f'<g class="gone" style="animation-delay:{at + took + 0.1:.2f}s">'
+                 f'<rect class="type" {box}style="{timing};animation-duration:{took:.2f}s"/></g>'
+                 f'<rect class="caret" {caret}style="--w:{width}px;animation-delay:{at:.2f}s,{at:.2f}s;'
+                 f'animation-duration:{took:.2f}s,{took + 0.2:.2f}s;'
+                 f'animation-timing-function:steps({letters}),linear"/>')
+        markup = markup.replace(command.group(0), typed)
+        # This window is highlighted until the next one starts; the last keeps it.
+        until = output + length + 0.45
+        hold = "forwards" if index == typing[-1] else "none"
+        box_of = frame.search(markup)
+        markup = (markup[:box_of.end()]
+                  + f'<rect class="focus" {box_of.group(1)} fill="none" stroke="{FOCUS}" stroke-width="3" '
+                    f'style="animation-delay:{at:.2f}s;animation-duration:{until - at:.2f}s;'
+                    f'animation-fill-mode:{hold}"/>'
+                  + markup[box_of.end():])
+        parts[index] = markup.split("\x00")
+        at = until
+    return parts
+
+
 def desktop(theme, wide=False):
     tail = projects_height()
     p = (Panel(WIDE_W, WIDE_H + tail - 210, theme) if wide
-         else Panel(W, 1790 + 2 * tail + 16 + 20, theme))
+         else Panel(W, 1862 + 2 * tail + 16 + 20, theme))
     c = p.c
 
     left = 640 if wide else 860   # width of whoami and fetch
@@ -421,7 +479,7 @@ def desktop(theme, wide=False):
 
     cuts.append(len(p.body))
     # Window 2: fetch.
-    window(p, 20, 352, left, 608, active=True)
+    window(p, 20, 352, left, 608)
     prompt(p, 52, 404, "fetch", 1.6)
 
     def logo():
@@ -531,12 +589,12 @@ def desktop(theme, wide=False):
     cuts.append(len(p.body))
     p.add('<g transform="translate(0 40)">')
     # Window 3: skills. An empty key continues the row above.
-    window(p, 20, 936, 860, 522)
+    window(p, 20, 936, 860, 594)
     prompt(p, 52, 988, "skills", 4.3)
     skills = (
         ("languages", "green", (("Python", "python"), ("C++", "cplusplus"),
-                                ("JavaScript", "javascript"), ("Bash", "gnubash"))),
-        ("", "green", (("Lua", "lua"), ("Nix", "nixos"))),
+                                ("JavaScript", "javascript"))),
+        ("", "green", (("Bash", "gnubash"), ("Lua", "lua"), ("Nix", "nixos"))),
         ("web", "aqua", (("HTML", "html5"), ("CSS", "css"), ("React", "react"),
                          ("Node.js", "nodedotjs"))),
         ("database", "purple", (("MySQL", "mysql"),)),
@@ -545,40 +603,42 @@ def desktop(theme, wide=False):
                              ("BSD", "freebsd"))),
         ("", "blue", (("macOS", "apple"), ("Windows", "windows"), ("systemd", "systemd"),
                       ("pacman", "pacman"))),
-        ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"),
-                               ("Helix", "helix"))),
+        ("editors", "yellow", (("Vim", "vim"), ("Neovim", "neovim"), ("VS Code", "vscode"))),
+        ("", "yellow", (("Helix", "helix"), ("Zed", "zed"))),
         ("tools", "orange", (("Git", "git"), ("GitHub", "github"),
                              ("GitHub Actions", "githubactions"))),
     )
     # One chip per skill. They pop in, then a highlight passes across them.
     y, count, group = 1010, 0, ""
     for key, colour, items in skills:
+        if key and count:   # a little air before each new category
+            y += 6
         if key:
             def label():
-                p.text(52, y + 31, key, BOLD, 26, c[colour])
+                p.text(52, y + 30, key, BOLD, 26, c[colour])
             appear(p, 4.8 + count * 0.05, label)
-        x = 214
+        x = 208
         for name, slug in items:
-            w = 56 + REGULAR.width(name, 26)
+            w = 58 + REGULAR.width(name, 26)
             start = len(p.body)
-            p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" fill="{c["desk"]}"/>'
-                  f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="44" rx="12" '
+            p.add(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="42" rx="12" fill="{c["desk"]}"/>'
+                  f'<rect class="glint" x="{x:.1f}" y="{y}" width="{w:.1f}" height="42" rx="12" '
                   f'fill="none" stroke="{c[colour]}" stroke-width="2" '
                   f'style="animation-delay:{BOOT + (6.5 + count * 0.12) * PACE:.2f}s"/>')
-            p.icon(slug, x + 12, y + 9, 26, c[colour])
-            p.text(x + 44, y + 31, name, REGULAR, 26, c["text"])
+            p.icon(slug, x + 12, y + 8, 26, c[colour])
+            p.text(x + 45, y + 30, name, REGULAR, 26, c["text"])
             p.body[start:] = [f'<g class="pop" style="animation-delay:{BOOT + (4.8 + count * 0.05) * PACE:.2f}s">',
                               *p.body[start:], "</g>"]
             x += w + 8
             count += 1
         assert x - 8 <= 860, f"skill row at {y} is too wide"
-        y += 49
+        y += 48
 
     # Window 4: a retro horizon. Striped sun, wireframe hills, a moving grid.
     split = len(p.body)
-    p.add('<g transform="translate(0 138)">')
+    p.add(f'<g transform="translate(0 {138 if wide else 210})">')
     top, horizon, bottom = 1336, 1486, 1596
-    sky = top - (66 if wide else 0)
+    sky = top + (6 if wide else 0)
     p.add(f'<clipPath id="wall"><rect x="20" y="{sky}" width="860" height="{bottom - sky}" rx="12"/>'
           f'</clipPath><g clip-path="url(#wall)">'
           f'<rect x="20" y="{sky}" width="860" height="{bottom - sky}" fill="{c["desk"]}"/>')
@@ -674,7 +734,7 @@ def desktop(theme, wide=False):
     cuts.append(len(p.body))
     # The windows open one after another, the way a tiling desktop fills up.
     # Projects and contact: a third row when wide, stacked at the foot when tall.
-    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1790, 860), (20, 1790 + tail + 16, 860))
+    spots = ((20, 976, 640), (676, 976, 860)) if wide else ((20, 1862, 860), (20, 1862 + tail + 16, 860))
     extra = []
     for draw, spot in zip((projects_window, contact_window), spots):
         start = len(p.body)
@@ -689,9 +749,12 @@ def desktop(theme, wide=False):
                         *p.body[split:cuts[4]], "</g>"]
         parts = [*parts[:3], skills, horizon_part]
     parts += extra
+    global CARET, FOCUS
+    CARET, FOCUS = c["text"], c["green"]
+    parts = type_in_turn(parts, BOOT + 1.1)
     opened = []
     for n, part in enumerate(parts):
-        opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.18:.2f}s">',
+        opened += [f'<g class="open" style="animation-delay:{BOOT - 0.35 + n * 0.08:.2f}s">',
                    *part, "</g>"]
     p.body[cuts[0]:] = ['<g class="stage">', *opened, "</g>"]
 
@@ -720,6 +783,9 @@ def desktop(theme, wide=False):
         "@keyframes in{from{opacity:0;transform:translateX(-10px)}}"
         ".type{transform:translateX(var(--w));animation:type .5s both}"
         "@keyframes type{from{transform:translateX(0)}}"
+        ".caret{opacity:0;transform:translateX(var(--w));animation:type .5s both,caret .5s}@keyframes caret{0%,100%{opacity:1}}"
+        ".focus{opacity:0;animation:focus 1s}@keyframes focus{0%,100%{opacity:1}}"
+        ".gone{animation:gone .01s forwards}@keyframes gone{to{visibility:hidden}}"
         ".blink{animation:blink 1.4s ease-in-out infinite}"
         "@keyframes blink{0%,40%{opacity:1}55%,85%{opacity:0}100%{opacity:1}}"
         ".slice{transform-origin:450px 1396px;transform-box:view-box;animation:slice 4s linear infinite}"
@@ -755,14 +821,14 @@ def desktop(theme, wide=False):
         ".key{animation:key 1.2s ease-out infinite}"
         "@keyframes key{0%,100%{opacity:.25}10%{opacity:1}45%{opacity:.25}}"
         "@media (prefers-reduced-motion:reduce)"
-        "{.in,.type,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.stage,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
+        "{.in,.type,.caret,.gone,.focus,.blink,.slice,.grid,.twinkle,.star,.key,.ln,.led,.wave,.charge,.halo,.ripple,.cloud,.pop,.glint,.open,.stage,.boot,.dot,.rise,.rain,.fall,.scr,.spin{animation:none}}")
     return p.svg("A Linux desktop. Devender Singh. Into DevOps, Linux and AI engineering. "
                  "Course: CSE (Data Science), final year, graduating mid-2027. City: Delhi, "
                  "India. OS: NixOS and Arch Linux. Window manager: niri, on Wayland. Shell: zsh. "
                  "Terminal: Ghostty. Skills. "
                  "Languages: Python, C++, JavaScript, Bash, Lua, Nix, HTML, CSS. Web: Node.js, "
                  "React, MySQL. Cloud: Docker, AWS, Vercel. Systems: Linux, Arch, Windows, macOS, NixOS, BSD, systemd, pacman. Editors: Vim, "
-                 "Neovim, VS Code, Helix. Tools: git, GitHub, GitHub Actions. "
+                 "Neovim, VS Code, Helix, Zed. Tools: git, GitHub, GitHub Actions. "
                  f"{projects_label()} Email: {EMAIL}. LinkedIn: {LINKEDIN}")
 
 
