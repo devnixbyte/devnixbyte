@@ -8,8 +8,8 @@
 <!-- resume:end -->
 
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/calendar-94e90431-tall-dark.svg">
-  <img src="assets/calendar-94e90431-dark.svg" width="100%" alt="Contribution calendar for 2026: 169 contributions on 31 days.">
+  <source media="(max-width: 700px)" srcset="assets/calendar-b781a177-tall-dark.svg">
+  <img src="assets/calendar-b781a177-dark.svg" width="100%" alt="Contribution calendar for 2026: 169 contributions on 31 days.">
 </picture>
 
 <picture>
