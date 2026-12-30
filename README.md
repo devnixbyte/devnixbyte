@@ -8,13 +8,13 @@
 <!-- resume:end -->
 
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/calendar-ea46d09b-tall-dark.svg">
-  <img src="assets/calendar-ea46d09b-dark.svg" width="100%" alt="Contribution calendar for 2026: 183 contributions on 33 days.">
+  <source media="(max-width: 700px)" srcset="assets/calendar-1d52fd71-tall-dark.svg">
+  <img src="assets/calendar-1d52fd71-dark.svg" width="100%" alt="Contribution calendar for 2026: 197 contributions on 33 days.">
 </picture>
 
 <picture>
-  <source media="(max-width: 700px)" srcset="assets/stats-3bc44533-tall-dark.svg">
-  <img src="assets/stats-3bc44533-dark.svg" width="100%" alt="GitHub stats: 51 commits this year, 3 public repos, 9 followers. Languages: TypeScript 85%, JavaScript 7%, Python 5%, CSS 2%, Shell 1%.">
+  <source media="(max-width: 700px)" srcset="assets/stats-611f4b02-tall-dark.svg">
+  <img src="assets/stats-611f4b02-dark.svg" width="100%" alt="GitHub stats: 64 commits this year, 4 public repos, 9 followers. Languages: TypeScript 75%, JavaScript 16%, Python 4%, CSS 2%, HTML 1%.">
 </picture>
 
 <p align="center">
